@@ -1,0 +1,124 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowRight, Plus } from "lucide-react";
+import Fita from "@/components/Fita";
+import { CANAIS, COLUNAS, canalPorId, diasAte, useLoja } from "@/lib/loja";
+
+export default function Painel() {
+  const { conteudos, abrir } = useLoja();
+
+  const proximos = conteudos
+    .filter((c) => c.status !== "publicado" && c.publicarEm)
+    .sort((a, b) => (a.publicarEm! < b.publicarEm! ? -1 : 1))
+    .slice(0, 6);
+
+  return (
+    <div className="mx-auto max-w-6xl px-5 py-8 md:px-8">
+      <header className="mb-7">
+        <p className="mono-etiqueta">
+          {new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}
+        </p>
+        <h1 className="mt-1 font-display text-[34px] leading-none font-extrabold tracking-tight">
+          O que está em produção
+        </h1>
+      </header>
+
+      <Fita />
+
+      <section className="mt-10">
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 className="font-display text-lg font-bold tracking-tight">Canais</h2>
+          <button className="flex items-center gap-1.5 text-sm text-acao transition-opacity hover:opacity-70">
+            <Plus size={15} /> Novo canal
+          </button>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {CANAIS.map((canal) => {
+            const doCanal = conteudos.filter((c) => c.canalId === canal.id);
+            const emAberto = doCanal.filter((c) => c.status !== "publicado").length;
+            return (
+              <Link
+                key={canal.id}
+                href={`/canal/${canal.id}`}
+                className="group rounded-xl border border-linha bg-superficie p-4 transition-colors hover:border-tinta-3"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className="grid h-9 w-9 place-items-center rounded-lg font-mono text-[11px] font-bold text-white"
+                    style={{ background: canal.cor }}
+                  >
+                    {canal.inicial}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{canal.nome}</p>
+                    <p className="mono-etiqueta">{canal.plataforma}</p>
+                  </div>
+                  <ArrowRight
+                    size={16}
+                    className="ml-auto text-tinta-3 transition-transform group-hover:translate-x-0.5"
+                  />
+                </div>
+
+                <div className="mt-4 flex gap-px overflow-hidden rounded">
+                  {COLUNAS.map((coluna) => {
+                    const n = doCanal.filter((c) => c.status === coluna.id).length;
+                    return (
+                      <div
+                        key={coluna.id}
+                        title={`${coluna.nome}: ${n}`}
+                        className="h-1.5 flex-1"
+                        style={{ background: n ? canal.cor : "var(--color-linha)", opacity: n ? 0.3 + n * 0.2 : 1 }}
+                      />
+                    );
+                  })}
+                </div>
+                <p className="mt-2 font-mono text-[11px] text-tinta-3">
+                  {emAberto} em produção · {doCanal.length - emAberto} publicado
+                  {doCanal.length - emAberto === 1 ? "" : "s"}
+                </p>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="mt-10">
+        <h2 className="mb-3 font-display text-lg font-bold tracking-tight">Próximos prazos</h2>
+        <div className="overflow-hidden rounded-xl border border-linha bg-superficie">
+          {proximos.length === 0 && (
+            <p className="px-4 py-6 text-sm text-tinta-2">Nenhum conteúdo com prazo marcado.</p>
+          )}
+          {proximos.map((c) => {
+            const canal = canalPorId(c.canalId);
+            const dias = diasAte(c.publicarEm)!;
+            return (
+              <button
+                key={c.id}
+                onClick={() => abrir(c.id)}
+                className="flex w-full items-center gap-3 border-b border-linha px-4 py-3 text-left transition-colors last:border-0 hover:bg-papel"
+              >
+                <span className="h-7 w-1 shrink-0 rounded-full" style={{ background: canal.cor }} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{c.titulo}</span>
+                  <span className="mono-etiqueta">
+                    {canal.nome} · {COLUNAS.find((x) => x.id === c.status)?.nome}
+                  </span>
+                </span>
+                <span
+                  className="shrink-0 font-mono text-[11px] font-bold"
+                  style={{
+                    color: dias < 0 ? "var(--color-alerta)" : dias <= 3 ? "var(--color-ambar)" : "var(--color-tinta-3)",
+                  }}
+                >
+                  {dias < 0 ? `${-dias} D DE ATRASO` : dias === 0 ? "HOJE" : `EM ${dias} D`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+}

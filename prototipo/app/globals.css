@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@theme {
+  --color-papel: #f4f5f7;
+  --color-superficie: #ffffff;
+  --color-tinta: #14161a;
+  --color-tinta-2: #5a6270;
+  --color-tinta-3: #949cab;
+  --color-linha: #e2e5ea;
+  --color-acao: #3b2fe0;
+  --color-acao-fraca: #eceaff;
+  --color-ambar: #e8a33d;
+  --color-alerta: #d5382b;
+  --color-sobre-acao: #ffffff;
+
+  --font-display: var(--fonte-display), ui-sans-serif, system-ui;
+  --font-sans: var(--fonte-corpo), ui-sans-serif, system-ui;
+  --font-mono: var(--fonte-mono), ui-monospace, monospace;
+}
+
+html {
+  background: var(--color-papel);
+  color: var(--color-tinta);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-acao);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-acao);
+  outline-offset: 2px;
+}
+
+.mono-etiqueta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-tinta-3);
+}
+
+.editor-roteiro:empty::before {
+  content: attr(data-vazio);
+  color: var(--color-tinta-3);
+}
+.editor-roteiro h2 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  margin: 20px 0 6px;
+}
+.editor-roteiro p { margin: 0 0 12px; line-height: 1.7; }
+.editor-roteiro ul { list-style: disc; padding-left: 20px; margin: 0 0 12px; }
+.editor-roteiro blockquote {
+  border-left: 2px solid var(--color-acao);
+  padding-left: 12px;
+  color: var(--color-tinta-2);
+  margin: 0 0 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* ---- Tema escuro: só troca os valores dos tokens ---- */
+html.escuro {
+  --color-papel: #101216;
+  --color-superficie: #181b21;
+  --color-tinta: #eef0f4;
+  --color-tinta-2: #a3abb9;
+  --color-tinta-3: #6d7787;
+  --color-linha: #272c35;
+  --color-acao: #8b82ff;
+  --color-acao-fraca: #23204a;
+  --color-ambar: #eab365;
+  --color-alerta: #f0685a;
+  --color-sobre-acao: #14161a;
+
+  color-scheme: dark;
+}
+
+html.escuro ::selection {
+  background: var(--color-acao);
+  color: #14161a;
+}
+
+html,
+body {
+  transition: background-color 180ms ease, color 180ms ease;
+}
