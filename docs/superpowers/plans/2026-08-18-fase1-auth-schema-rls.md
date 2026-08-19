@@ -312,6 +312,22 @@ create table public.invites (
   revogado_em timestamptz,
   created_at timestamptz not null default now()
 );
+
+-- Supabase hospedado concede estes privilégios automaticamente quando uma
+-- tabela é criada pelo Studio/editor SQL; migrations puras via CLI não
+-- herdam isso e precisam declarar explicitamente. Sem RLS ainda habilitada
+-- (Tasks 3-5), então isso NÃO abre acesso de leitura/escrita — só torna as
+-- tabelas visíveis para o client service_role usado nos testes. Depois que
+-- `enable row level security` entrar em cada tabela, uma tabela com RLS
+-- habilitada e sem política nega todas as linhas por padrão mesmo com este
+-- GRANT — a barreira de segurança real continua sendo a RLS, testada nas
+-- Tasks 3-5.
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public
+  to anon, authenticated, service_role;
+alter default privileges in schema public
+  grant select, insert, update, delete on tables
+  to anon, authenticated, service_role;
 ```
 
 - [ ] **Step 5: Aplicar a migration e rodar o teste de novo**
