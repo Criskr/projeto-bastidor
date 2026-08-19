@@ -50,29 +50,30 @@ create policy comments_insercao on public.comments for insert with check (
 );
 
 -- comments_atualizacao: o brief original só tinha "using (autor_id =
--- auth.uid())" e nenhum "with check" próprio. Investigamos a mesma classe
--- de brecha do Task 3 (UPDATE sem "with check" reaproveitando o "using"):
--- o autor poderia tentar UPDATE comments SET content_id = <content de
--- canal alheio> para "sequestrar" o comentário para um card fora de
--- qualquer canal em que seja membro, já que o "using" reaproveitado só
--- checa autor_id.
+-- auth.uid())" e nenhum "with check" próprio. O "with check" abaixo é
+-- OBRIGATÓRIO — não remover. Sem ele, o "using" reaproveitado como check
+-- da linha nova só valida autor_id; nada, NESTA política isoladamente,
+-- impede UPDATE comments SET content_id = <content de canal alheio>, ou
+-- seja, o autor "sequestrando" o próprio comentário para um card fora de
+-- qualquer canal em que seja membro (mesma classe de brecha do Task 3:
+-- UPDATE sem "with check" próprio herdando um "using" incompleto).
 --
--- Verificado empiricamente (psql direto, sem RETURNING, então não é um
--- artefato do RETURNING do PostgREST): com a política literal do brief,
--- essa tentativa já falha com "new row violates row-level security policy
--- for table comments". O motivo: o Postgres reavalia a linha nova de um
--- UPDATE também contra a política de SELECT da tabela (comments_leitura),
--- não só contra a de UPDATE — confirmado ao afrouxar comments_leitura para
--- "using (true)" nesse mesmo cenário, quando a reatribuição passou a ser
--- aceita. Como comments_leitura exige pertencimento do content_id ao canal
--- do usuário, a reatribuição para um content de canal alheio já é barrada
--- mesmo sem "with check" explícito aqui.
---
--- Mesmo assim, mantemos um "with check" explícito (espelhando
--- comments_insercao) em vez de depender dessa checagem implícita: ela só
--- protege enquanto comments_leitura permanecer estrita, e um "with check"
--- direto documenta a invariante (autor_id = auth.uid() e pertencimento do
--- content_id) sem acoplamento oculto a outra política.
+-- Nota de verificação: testamos essa reatribuição contra a política
+-- literal do brief (sem este "with check") via psql direto (sem
+-- RETURNING) e via chamada real ao PostgREST (sem .select() no update) —
+-- em ambos os casos a tentativa já falhava com "new row violates row-level
+-- security policy for table comments", porque o Postgres também combina a
+-- política de SELECT da tabela (comments_leitura) na validação da linha
+-- nova de um UPDATE (doc: "Application of Multiple Policies" — políticas
+-- de SELECT e UPDATE aplicáveis ao mesmo comando são combinadas com AND).
+-- Isso significa que, hoje, comments_leitura por si só também barraria
+-- esse ataque. Mas essa proteção é acoplada à definição atual de
+-- comments_leitura e desapareceria silenciosamente se ela for relaxada no
+-- futuro por qualquer motivo não relacionado a este ataque — por isso não
+-- é algo em que devemos confiar como garantia. O "with check" explícito
+-- abaixo (espelhando comments_insercao) é a garantia real e autocontida:
+-- não depende de nenhuma outra política, e é isso que deve ser tratado
+-- como a proteção obrigatória contra esse vetor.
 create policy comments_atualizacao on public.comments for update using (autor_id = auth.uid())
   with check (
     autor_id = auth.uid()

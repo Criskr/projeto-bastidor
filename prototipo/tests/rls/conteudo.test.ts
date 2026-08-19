@@ -112,4 +112,37 @@ describe("RLS: content_types, contents, attachments, comments", () => {
     const { data: continuaIgual } = await admin.from("comments").select("texto").eq("id", comentario!.id).single();
     expect(continuaIgual?.texto).toBe("Editável só pelo autor");
   });
+
+  it("autor do comentário não consegue reatribuir content_id para um conteúdo de canal alheio", async () => {
+    const { data: canalAlheio, error: erroCanalAlheio } = await estranho.cliente
+      .from("channels")
+      .insert({ owner_id: estranho.id, nome: "Canal alheio", plataforma: "YouTube" })
+      .select()
+      .single();
+    if (erroCanalAlheio) throw erroCanalAlheio;
+
+    const { data: contentAlheio, error: erroContentAlheio } = await estranho.cliente
+      .from("contents")
+      .insert({ channel_id: canalAlheio.id, titulo: "Conteúdo alheio", status: "ideia", posicao: 0, criado_por: estranho.id })
+      .select()
+      .single();
+    if (erroContentAlheio) throw erroContentAlheio;
+
+    const { data: comentario } = await membro.cliente
+      .from("comments")
+      .insert({ content_id: contentId, texto: "não deve ser sequestrado", autor_id: membro.id })
+      .select()
+      .single();
+
+    const { error: erroReatribuicao } = await membro.cliente
+      .from("comments")
+      .update({ content_id: contentAlheio.id })
+      .eq("id", comentario!.id);
+    expect(erroReatribuicao).not.toBeNull(); // with check de comments_atualizacao barra a reatribuição
+
+    const { data: linhaAtual } = await admin.from("comments").select("content_id").eq("id", comentario!.id).single();
+    expect(linhaAtual?.content_id).toBe(contentId);
+
+    await admin.from("channels").delete().eq("id", canalAlheio.id);
+  });
 });
