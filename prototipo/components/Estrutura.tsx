@@ -4,8 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Bell, CalendarRange, LayoutGrid, LogOut, Plus } from "lucide-react";
-import { CANAIS, canalPorId, diasAte, useLoja } from "@/lib/loja";
+import { diasAte, useLoja } from "@/lib/loja";
 import { sair } from "@/lib/supabase/acoes";
+import DialogoNovoCanal from "@/components/DialogoNovoCanal";
 import PainelCard from "@/components/PainelCard";
 import SeletorTema from "@/components/SeletorTema";
 
@@ -17,8 +18,9 @@ export default function Estrutura({
   emailUsuario: string | null;
 }) {
   const caminho = usePathname();
-  const { conteudos, abrir } = useLoja();
+  const { canais, canalPorId, conteudos, abrir } = useLoja();
   const [sino, setSino] = useState(false);
+  const [dialogoAberto, setDialogoAberto] = useState(false);
 
   const avisos = conteudos
     .filter((c) => c.status !== "publicado" && c.publicarEm)
@@ -53,7 +55,7 @@ export default function Estrutura({
 
         <p className="mono-etiqueta mt-7 mb-2 px-2.5">Canais</p>
         <nav className="flex flex-col gap-0.5">
-          {CANAIS.map((canal) => (
+          {canais.map((canal) => (
             <Link
               key={canal.id}
               href={`/canal/${canal.id}`}
@@ -68,7 +70,10 @@ export default function Estrutura({
               <span className="truncate">{canal.nome}</span>
             </Link>
           ))}
-          <button className="mt-1 flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-tinta-3 transition-colors hover:bg-papel hover:text-tinta">
+          <button
+            onClick={() => setDialogoAberto(true)}
+            className="mt-1 flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-tinta-3 transition-colors hover:bg-papel hover:text-tinta"
+          >
             <Plus size={16} /> Novo canal
           </button>
         </nav>
@@ -129,28 +134,31 @@ export default function Estrutura({
                     .map((grupo) => (
                       <div key={grupo.titulo} className="border-b border-linha last:border-0">
                         <p className="mono-etiqueta bg-papel px-4 py-2">{grupo.titulo}</p>
-                        {grupo.itens.map(({ c, d }) => (
-                          <button
-                            key={c.id}
-                            onClick={() => {
-                              setSino(false);
-                              abrir(c.id);
-                            }}
-                            className="flex w-full items-start gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-papel"
-                          >
-                            <span
-                              className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-                              style={{ background: canalPorId(c.canalId).cor }}
-                            />
-                            <span className="min-w-0">
-                              <span className="block truncate text-sm">{c.titulo || "Sem título"}</span>
-                              <span className="font-mono text-[11px] text-tinta-3">
-                                {d < 0 ? `${-d} d de atraso` : d === 0 ? "hoje" : `em ${d} d`} ·{" "}
-                                {canalPorId(c.canalId).nome}
+                        {grupo.itens.map(({ c, d }) => {
+                          const canal = canalPorId(c.canalId);
+                          if (!canal) return null;
+                          return (
+                            <button
+                              key={c.id}
+                              onClick={() => {
+                                setSino(false);
+                                abrir(c.id);
+                              }}
+                              className="flex w-full items-start gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-papel"
+                            >
+                              <span
+                                className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
+                                style={{ background: canal.cor }}
+                              />
+                              <span className="min-w-0">
+                                <span className="block truncate text-sm">{c.titulo || "Sem título"}</span>
+                                <span className="font-mono text-[11px] text-tinta-3">
+                                  {d < 0 ? `${-d} d de atraso` : d === 0 ? "hoje" : `em ${d} d`} · {canal.nome}
+                                </span>
                               </span>
-                            </span>
-                          </button>
-                        ))}
+                            </button>
+                          );
+                        })}
                       </div>
                     ))}
                 </div>
@@ -164,6 +172,7 @@ export default function Estrutura({
       </div>
 
       <PainelCard />
+      {dialogoAberto && <DialogoNovoCanal aoFechar={() => setDialogoAberto(false)} />}
     </div>
   );
 }

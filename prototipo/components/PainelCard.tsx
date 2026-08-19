@@ -13,10 +13,10 @@ import {
   Type,
   X,
 } from "lucide-react";
-import { canalPorId, COLUNAS, diasAte, useLoja } from "@/lib/loja";
+import { COLUNAS, diasAte, useLoja } from "@/lib/loja";
 
 export default function PainelCard() {
-  const { conteudos, aberto, abrir, atualizar, remover, comentar } = useLoja();
+  const { conteudos, aberto, abrir, atualizar, remover, comentar, canalPorId } = useLoja();
   const conteudo = conteudos.find((c) => c.id === aberto) ?? null;
   const [salvo, setSalvo] = useState(false);
   const [novoComentario, setNovoComentario] = useState("");
@@ -36,6 +36,7 @@ export default function PainelCard() {
   if (!conteudo) return null;
 
   const canal = canalPorId(conteudo.canalId);
+  if (!canal) return null;
   const dias = diasAte(conteudo.publicarEm);
 
   function salvarComAtraso(campos: Parameters<typeof atualizar>[1]) {
@@ -115,7 +116,9 @@ export default function PainelCard() {
             >
               <option value="">Ainda não definido</option>
               {canal.tipos.map((t) => (
-                <option key={t}>{t}</option>
+                <option key={t.id} value={t.nome}>
+                  {t.nome}
+                </option>
               ))}
             </select>
 

@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { canalPorId, diasAte, useLoja } from "@/lib/loja";
+import { diasAte, useLoja } from "@/lib/loja";
 
 const OPCOES_PERIODO = [14, 30] as const;
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
 export default function Fita() {
-  const { conteudos, abrir } = useLoja();
+  const { conteudos, abrir, canalPorId } = useLoja();
   const [periodo, setPeriodo] = useState<(typeof OPCOES_PERIODO)[number]>(14);
 
   const dias = Array.from({ length: periodo }, (_, i) => {
@@ -73,6 +73,7 @@ export default function Fita() {
               <div className="mt-2 flex min-h-[52px] flex-col gap-1">
                 {doDia.map((c) => {
                   const canal = canalPorId(c.canalId);
+                  if (!canal) return null;
                   return (
                     <button
                       key={c.id}

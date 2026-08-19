@@ -2,17 +2,17 @@
 
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { CANAIS, canalPorId, useLoja } from "@/lib/loja";
+import { useLoja } from "@/lib/loja";
 
 const SEMANA = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
 
 export default function Calendario() {
-  const { conteudos, abrir } = useLoja();
+  const { canais, canalPorId, conteudos, abrir } = useLoja();
   const [mes, setMes] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
-  const [filtro, setFiltro] = useState<string[]>(CANAIS.map((c) => c.id));
+  const [filtro, setFiltro] = useState<string[]>(canais.map((c) => c.id));
 
   const primeiro = new Date(mes.getFullYear(), mes.getMonth(), 1);
   const deslocamento = (primeiro.getDay() + 6) % 7; // semana começa na segunda
@@ -62,7 +62,7 @@ export default function Calendario() {
         </div>
 
         <div className="ml-auto flex flex-wrap gap-1.5">
-          {CANAIS.map((canal) => {
+          {canais.map((canal) => {
             const ativo = filtro.includes(canal.id);
             return (
               <button
@@ -117,6 +117,7 @@ export default function Calendario() {
                 <div className="mt-1 flex flex-col gap-1">
                   {doDia.map((c) => {
                     const canal = canalPorId(c.canalId);
+                    if (!canal) return null;
                     const publicado = c.status === "publicado";
                     return (
                       <button
