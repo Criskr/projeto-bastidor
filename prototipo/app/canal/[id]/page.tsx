@@ -24,6 +24,7 @@ export default function Kanban() {
   const { canalPorId, conteudos, mover, criar, abrir } = useLoja();
   const canal = canalPorId(id);
   const [arrastando, setArrastando] = useState<string | null>(null);
+  const sensores = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
   if (!canal) {
     return (
@@ -33,7 +34,6 @@ export default function Kanban() {
     );
   }
 
-  const sensores = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const doCanal = conteudos.filter((c) => c.canalId === canal.id);
   const porColuna = (s: Status) => doCanal.filter((c) => c.status === s);
 
