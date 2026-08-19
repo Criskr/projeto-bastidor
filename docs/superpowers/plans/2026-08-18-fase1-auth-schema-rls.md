@@ -809,7 +809,31 @@ create policy comments_insercao on public.comments for insert with check (
   )
 );
 
-create policy comments_atualizacao on public.comments for update using (autor_id = auth.uid());
+-- comments_atualizacao: o brief original só tinha "using (autor_id =
+-- auth.uid())" e nenhum "with check" próprio. O "with check" abaixo
+-- (espelhando comments_insercao) é OBRIGATÓRIO — não remover. Sem este
+-- "with check", o Postgres reaproveita o "using" (autor_id = auth.uid())
+-- também para validar a linha nova de um UPDATE, o que por si só não
+-- impede o autor de reatribuir "content_id" para um conteúdo de um canal
+-- ao qual ele não pertence (mesma classe de brecha do Task 3: UPDATE sem
+-- "with check" próprio herdando um "using" incompleto).
+--
+-- Não dependa de nenhuma proteção implícita vinda de comments_leitura: não
+-- temos evidência conclusiva de que o Postgres reforça a política de
+-- SELECT sobre a linha nova em um UPDATE puro (sem RETURNING) — os testes
+-- feitos via PostgREST (supabase-js) não isolam esse caso, porque o
+-- PostgREST envolve UPDATEs em um CTE com RETURNING internamente mesmo sem
+-- .select() no cliente, para calcular a contagem de linhas afetadas. Este
+-- "with check" é a única garantia que este código de fato depende dela.
+create policy comments_atualizacao on public.comments for update using (autor_id = auth.uid())
+  with check (
+    autor_id = auth.uid()
+    and exists (
+      select 1 from public.contents
+      where contents.id = comments.content_id and public.e_membro(contents.channel_id)
+    )
+  );
+
 create policy comments_exclusao on public.comments for delete using (autor_id = auth.uid());
 ```
 
