@@ -7,8 +7,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useLoja } from "@/lib/loja";
 import { atualizarCanalAction, excluirCanalAction } from "@/lib/canais/acoes";
 import { atualizarTipoAction, criarTipoAction, excluirTipoAction } from "@/lib/tipos-conteudo/acoes";
-
-const PLATAFORMAS = ["YouTube", "TikTok", "Instagram", "Podcast", "Outro"];
+import { PLATAFORMAS } from "@/lib/canais/presets";
 
 export default function ConfiguracoesCanal() {
   const { id } = useParams<{ id: string }>();

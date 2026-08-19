@@ -1,3 +1,5 @@
+export const PLATAFORMAS = ["YouTube", "TikTok", "Instagram", "Podcast", "Outro"] as const;
+
 const PRESETS: Record<string, string[]> = {
   YouTube: ["Vídeo longo", "Shorts"],
   TikTok: ["Corte", "Original"],

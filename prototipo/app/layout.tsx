@@ -5,6 +5,7 @@ import { Loja } from "@/lib/loja";
 import Estrutura from "@/components/Estrutura";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { listarCanais } from "@/lib/canais/consultas";
+import type { Canal } from "@/lib/canais/tipos";
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--fonte-display" });
 const corpo = Instrument_Sans({ subsets: ["latin"], variable: "--fonte-corpo" });
@@ -21,7 +22,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     data: { user },
   } = await supabase.auth.getUser();
 
-  const canais = user ? await listarCanais(supabase) : [];
+  let canais: Canal[] = [];
+  if (user) {
+    try {
+      canais = await listarCanais(supabase);
+    } catch {
+      // Falha ao buscar canais não deve derrubar o layout raiz — sidebar fica vazia.
+    }
+  }
 
   return (
     <html lang="pt-BR" className={`${display.variable} ${corpo.variable} ${mono.variable}`} suppressHydrationWarning>

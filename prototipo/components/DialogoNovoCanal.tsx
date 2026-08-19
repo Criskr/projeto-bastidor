@@ -3,12 +3,11 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { criarCanalAction } from "@/lib/canais/acoes";
-
-const PLATAFORMAS = ["YouTube", "TikTok", "Instagram", "Podcast", "Outro"];
+import { PLATAFORMAS } from "@/lib/canais/presets";
 
 export default function DialogoNovoCanal({ aoFechar }: { aoFechar: () => void }) {
   const [nome, setNome] = useState("");
-  const [plataforma, setPlataforma] = useState(PLATAFORMAS[0]);
+  const [plataforma, setPlataforma] = useState<string>(PLATAFORMAS[0]);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
 

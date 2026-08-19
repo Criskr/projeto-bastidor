@@ -10,7 +10,7 @@ export async function criarCanal(
 
   const { data: canal, error } = await supabase
     .from("channels")
-    .insert({ owner_id: sessao.user.id, nome: dados.nome, plataforma: dados.plataforma })
+    .insert({ owner_id: sessao.user.id, nome: dados.nome.trim(), plataforma: dados.plataforma })
     .select()
     .single();
   if (error) throw error;
@@ -31,8 +31,10 @@ export async function atualizarCanal(
   id: string,
   campos: { nome?: string; plataforma?: string },
 ) {
-  const { error } = await supabase.from("channels").update(campos).eq("id", id);
+  const dados = campos.nome !== undefined ? { ...campos, nome: campos.nome.trim() } : campos;
+  const { error, count } = await supabase.from("channels").update(dados, { count: "exact" }).eq("id", id);
   if (error) throw error;
+  if (!count) throw new Error("canal não encontrado ou sem permissão para atualizar");
 }
 
 export async function excluirCanal(supabase: SupabaseClient, id: string) {
