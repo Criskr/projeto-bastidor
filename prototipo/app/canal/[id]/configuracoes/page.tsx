@@ -51,9 +51,14 @@ export default function ConfiguracoesCanal() {
   async function adicionarTipo(evento: React.FormEvent) {
     evento.preventDefault();
     if (!novoTipo.trim()) return;
+    setErro("");
     const proximaOrdem = canal!.tipos.length === 0 ? 0 : Math.max(...canal!.tipos.map((t) => t.ordem)) + 1;
-    await criarTipoAction(canal!.id, novoTipo.trim(), proximaOrdem);
-    setNovoTipo("");
+    const resultado = await criarTipoAction(canal!.id, novoTipo.trim(), proximaOrdem);
+    if (resultado.ok) {
+      setNovoTipo("");
+    } else {
+      setErro(resultado.erro);
+    }
   }
 
   async function moverTipo(indice: number, direcao: -1 | 1) {
@@ -61,10 +66,19 @@ export default function ConfiguracoesCanal() {
     const vizinho = tipos[indice + direcao];
     if (!vizinho) return;
     const atual = tipos[indice];
-    await Promise.all([
+    setErro("");
+    const [r1, r2] = await Promise.all([
       atualizarTipoAction(atual.id, { ordem: vizinho.ordem }),
       atualizarTipoAction(vizinho.id, { ordem: atual.ordem }),
     ]);
+    if (!r1.ok) setErro(r1.erro);
+    else if (!r2.ok) setErro(r2.erro);
+  }
+
+  async function removerTipo(id: string) {
+    setErro("");
+    const resultado = await excluirTipoAction(id);
+    if (!resultado.ok) setErro(resultado.erro);
   }
 
   async function excluirCanal() {
@@ -90,6 +104,8 @@ export default function ConfiguracoesCanal() {
 
       <h1 className="font-display text-2xl font-extrabold tracking-tight">Configurações do canal</h1>
 
+      {erro && <p className="mt-3 text-sm text-alerta">{erro}</p>}
+
       <section className="mt-6 rounded-xl border border-linha bg-superficie p-5">
         <h2 className="mono-etiqueta mb-3">Dados do canal</h2>
         <form onSubmit={salvarDados} className="flex flex-col gap-3">
@@ -114,7 +130,6 @@ export default function ConfiguracoesCanal() {
               ))}
             </select>
           </label>
-          {erro && <p className="text-sm text-alerta">{erro}</p>}
           <button
             type="submit"
             disabled={salvando}
@@ -148,7 +163,7 @@ export default function ConfiguracoesCanal() {
                 <ArrowDown size={13} />
               </button>
               <button
-                onClick={() => excluirTipoAction(tipo.id)}
+                onClick={() => removerTipo(tipo.id)}
                 aria-label={`Excluir ${tipo.nome}`}
                 className="grid h-6 w-6 place-items-center rounded text-tinta-3 transition-colors hover:bg-papel hover:text-alerta"
               >
