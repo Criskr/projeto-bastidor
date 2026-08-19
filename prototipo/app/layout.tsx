@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/
 import "./globals.css";
 import { Loja } from "@/lib/loja";
 import Estrutura from "@/components/Estrutura";
+import { criarClienteServidor } from "@/lib/supabase/server";
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--fonte-display" });
 const corpo = Instrument_Sans({ subsets: ["latin"], variable: "--fonte-corpo" });
@@ -13,7 +14,12 @@ export const metadata: Metadata = {
   description: "Da ideia à publicação, em todos os seus canais.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const supabase = await criarClienteServidor();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   return (
     <html lang="pt-BR" className={`${display.variable} ${corpo.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
@@ -25,7 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <Loja>
-          <Estrutura>{children}</Estrutura>
+          <Estrutura emailUsuario={user?.email ?? null}>{children}</Estrutura>
         </Loja>
       </body>
     </html>

@@ -3,12 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Bell, CalendarRange, LayoutGrid, Plus } from "lucide-react";
+import { Bell, CalendarRange, LayoutGrid, LogOut, Plus } from "lucide-react";
 import { CANAIS, canalPorId, diasAte, useLoja } from "@/lib/loja";
+import { sair } from "@/lib/supabase/acoes";
 import PainelCard from "@/components/PainelCard";
 import SeletorTema from "@/components/SeletorTema";
 
-export default function Estrutura({ children }: { children: React.ReactNode }) {
+export default function Estrutura({
+  children,
+  emailUsuario,
+}: {
+  children: React.ReactNode;
+  emailUsuario: string | null;
+}) {
   const caminho = usePathname();
   const { conteudos, abrir } = useLoja();
   const [sino, setSino] = useState(false);
@@ -68,9 +75,18 @@ export default function Estrutura({ children }: { children: React.ReactNode }) {
 
         <div className="mt-auto flex items-center gap-2.5 px-2.5 pt-6">
           <span className="grid h-7 w-7 place-items-center rounded-full bg-tinta font-mono text-[10px] font-bold text-papel">
-            VC
+            {emailUsuario?.slice(0, 2).toUpperCase() ?? "??"}
           </span>
-          <span className="truncate text-sm text-tinta-2">contatogg.cristofer</span>
+          <span className="min-w-0 flex-1 truncate text-sm text-tinta-2">{emailUsuario ?? "—"}</span>
+          <form action={sair}>
+            <button
+              type="submit"
+              aria-label="Sair"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-tinta-3 transition-colors hover:bg-papel hover:text-tinta"
+            >
+              <LogOut size={15} />
+            </button>
+          </form>
         </div>
       </aside>
 
