@@ -4,6 +4,7 @@ import "./globals.css";
 import { Loja } from "@/lib/loja";
 import Estrutura from "@/components/Estrutura";
 import { criarClienteServidor } from "@/lib/supabase/server";
+import { listarCanais } from "@/lib/canais/consultas";
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--fonte-display" });
 const corpo = Instrument_Sans({ subsets: ["latin"], variable: "--fonte-corpo" });
@@ -20,6 +21,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     data: { user },
   } = await supabase.auth.getUser();
 
+  const canais = user ? await listarCanais(supabase) : [];
+
   return (
     <html lang="pt-BR" className={`${display.variable} ${corpo.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
@@ -30,7 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body>
-        <Loja>
+        <Loja canais={canais} usuarioId={user?.id ?? null}>
           <Estrutura emailUsuario={user?.email ?? null}>{children}</Estrutura>
         </Loja>
       </body>
