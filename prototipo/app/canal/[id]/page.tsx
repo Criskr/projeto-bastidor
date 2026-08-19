@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import {
@@ -16,13 +17,21 @@ import {
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { MessageSquare, Paperclip, Plus, Settings2, UserPlus } from "lucide-react";
-import { COLUNAS, canalPorId, diasAte, useLoja, type Conteudo, type Status } from "@/lib/loja";
+import { COLUNAS, diasAte, useLoja, type Conteudo, type Status } from "@/lib/loja";
 
 export default function Kanban() {
   const { id } = useParams<{ id: string }>();
+  const { canalPorId, conteudos, mover, criar, abrir } = useLoja();
   const canal = canalPorId(id);
-  const { conteudos, mover, criar, abrir } = useLoja();
   const [arrastando, setArrastando] = useState<string | null>(null);
+
+  if (!canal) {
+    return (
+      <div className="mx-auto max-w-md px-5 py-20 text-center">
+        <p className="text-tinta-2">Você não tem acesso a este canal.</p>
+      </div>
+    );
+  }
 
   const sensores = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const doCanal = conteudos.filter((c) => c.canalId === canal.id);
@@ -61,31 +70,21 @@ export default function Kanban() {
         <div>
           <h1 className="font-display text-2xl leading-none font-extrabold tracking-tight">{canal.nome}</h1>
           <p className="mono-etiqueta mt-1">
-            {canal.plataforma} · {canal.tipos.join(" · ")}
+            {canal.plataforma} · {canal.tipos.map((t) => t.nome).join(" · ")}
           </p>
         </div>
 
         <div className="ml-auto flex items-center gap-3">
-          <div className="hidden items-center -space-x-1.5 sm:flex">
-            {canal.membros.map((m) => (
-              <span
-                key={m.nome}
-                title={m.nome}
-                className="grid h-7 w-7 place-items-center rounded-full border-2 border-papel bg-superficie font-mono text-[9px] font-bold text-tinta-2"
-              >
-                {m.inicial}
-              </span>
-            ))}
-          </div>
           <button className="flex items-center gap-1.5 rounded-lg border border-linha bg-superficie px-2.5 py-1.5 text-sm text-tinta-2 transition-colors hover:text-tinta">
             <UserPlus size={15} /> Convidar
           </button>
-          <button
+          <Link
+            href={`/canal/${canal.id}/configuracoes`}
             aria-label="Configurações do canal"
             className="grid h-8 w-8 place-items-center rounded-lg border border-linha bg-superficie text-tinta-2 transition-colors hover:text-tinta"
           >
             <Settings2 size={15} />
-          </button>
+          </Link>
         </div>
       </header>
 
