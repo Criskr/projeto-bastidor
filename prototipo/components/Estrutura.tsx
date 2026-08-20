@@ -7,7 +7,6 @@ import { Bell, CalendarRange, LayoutGrid, LogOut, Plus } from "lucide-react";
 import { diasAte, useLoja } from "@/lib/loja";
 import { sair } from "@/lib/supabase/acoes";
 import DialogoNovoCanal from "@/components/DialogoNovoCanal";
-import PainelCard from "@/components/PainelCard";
 import SeletorTema from "@/components/SeletorTema";
 
 export default function Estrutura({
@@ -171,7 +170,6 @@ export default function Estrutura({
         <main className="min-w-0 flex-1">{children}</main>
       </div>
 
-      <PainelCard />
       {dialogoAberto && <DialogoNovoCanal aoFechar={() => setDialogoAberto(false)} />}
     </div>
   );

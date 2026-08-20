@@ -13,10 +13,12 @@ import {
   Type,
   X,
 } from "lucide-react";
-import { COLUNAS, diasAte, useLoja } from "@/lib/loja";
+import { COLUNAS, diasAte } from "@/lib/loja";
+import { useQuadro } from "@/lib/quadro";
+import type { Canal } from "@/lib/canais/tipos";
 
-export default function PainelCard() {
-  const { conteudos, aberto, abrir, atualizar, remover, comentar, canalPorId } = useLoja();
+export default function PainelCard({ canal }: { canal: Canal }) {
+  const { conteudos, aberto, abrir, atualizar, remover, comentariosPorConteudo, comentar } = useQuadro();
   const conteudo = conteudos.find((c) => c.id === aberto) ?? null;
   const [salvo, setSalvo] = useState(false);
   const [novoComentario, setNovoComentario] = useState("");
@@ -35,9 +37,8 @@ export default function PainelCard() {
 
   if (!conteudo) return null;
 
-  const canal = canalPorId(conteudo.canalId);
-  if (!canal) return null;
   const dias = diasAte(conteudo.publicarEm);
+  const comentarios = comentariosPorConteudo(conteudo.id);
 
   function salvarComAtraso(campos: Parameters<typeof atualizar>[1]) {
     if (!conteudo) return;
@@ -110,13 +111,13 @@ export default function PainelCard() {
           <div className="mt-5 grid grid-cols-[88px_1fr] items-center gap-y-2.5 border-y border-linha py-4 text-sm">
             <span className="mono-etiqueta">Tipo</span>
             <select
-              value={conteudo.tipo ?? ""}
-              onChange={(e) => salvarComAtraso({ tipo: e.target.value || null })}
+              value={conteudo.tipoId ?? ""}
+              onChange={(e) => salvarComAtraso({ tipoId: e.target.value || null })}
               className="w-fit rounded-md border border-linha px-2 py-1 text-sm outline-none focus:border-acao"
             >
               <option value="">Ainda não definido</option>
               {canal.tipos.map((t) => (
-                <option key={t.id} value={t.nome}>
+                <option key={t.id} value={t.id}>
                   {t.nome}
                 </option>
               ))}
@@ -197,20 +198,6 @@ export default function PainelCard() {
           <section className="mt-6">
             <p className="mono-etiqueta mb-2">Anexos</p>
             <div className="flex flex-col gap-1.5">
-              {conteudo.anexos.map((a) => (
-                <div
-                  key={a.id}
-                  className="flex items-center gap-2.5 rounded-lg border border-linha px-3 py-2 text-sm"
-                >
-                  {a.tipo === "imagem" ? (
-                    <ImagePlus size={15} className="text-tinta-3" />
-                  ) : (
-                    <Link2 size={15} className="text-tinta-3" />
-                  )}
-                  <span className="truncate">{a.nome}</span>
-                  <span className="mono-etiqueta ml-auto">{a.tipo}</span>
-                </div>
-              ))}
               <div className="flex gap-2">
                 <button className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-dashed border-linha py-2.5 text-sm text-tinta-2 transition-colors hover:border-acao hover:text-acao">
                   <ImagePlus size={15} /> Enviar imagem
@@ -225,7 +212,7 @@ export default function PainelCard() {
           <section className="mt-6 pb-4">
             <p className="mono-etiqueta mb-2">Comentários</p>
             <div className="flex flex-col gap-3">
-              {conteudo.comentarios.map((k) => (
+              {comentarios.map((k) => (
                 <div key={k.id} className="flex gap-2.5">
                   <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-papel font-mono text-[9px] font-bold text-tinta-2">
                     {k.inicial}
