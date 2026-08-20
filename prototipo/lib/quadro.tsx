@@ -7,8 +7,13 @@ import { calcularPosicao } from "@/lib/conteudos/posicao";
 import { useToasts } from "@/lib/toasts";
 import { useLoja, type Status } from "@/lib/loja";
 import type { Conteudo } from "@/lib/conteudos/tipos";
+import { listarAnexos } from "@/lib/anexos/consultas";
+import { criarAnexoImagem, criarAnexoLink, excluirAnexo } from "@/lib/anexos/operacoes";
+import { validarImagem } from "@/lib/anexos/validacao";
+import { gerarUrlAssinadaAction } from "@/lib/anexos/acoes";
+import type { Anexo } from "@/lib/anexos/tipos";
 
-export type Anexo = { id: string; tipo: "imagem" | "link"; nome: string; url: string };
+export type { Anexo } from "@/lib/anexos/tipos";
 export type Comentario = { id: string; autor: string; inicial: string; texto: string; quando: string };
 
 export type CampoEditavel = Partial<
@@ -34,6 +39,10 @@ type Ctx = {
   aberto: string | null;
   abrir: (id: string | null) => void;
   anexosPorConteudo: (id: string) => Anexo[];
+  carregarAnexos: (id: string) => Promise<void>;
+  enviarImagem: (id: string, arquivo: File) => Promise<void>;
+  adicionarLink: (id: string, dados: { url: string; nome: string }) => Promise<void>;
+  removerAnexo: (id: string, anexoId: string) => Promise<void>;
   comentariosPorConteudo: (id: string) => Comentario[];
   comentar: (id: string, texto: string) => void;
 };
@@ -54,6 +63,8 @@ export function QuadroCanal({
   const [conteudos, setConteudos] = useState<Conteudo[]>(conteudosIniciais);
   const [aberto, abrir] = useState<string | null>(null);
   const [comentariosEfemeros, setComentariosEfemeros] = useState<Record<string, Comentario[]>>({});
+  const [anexosPorId, setAnexosPorId] = useState<Record<string, Anexo[]>>({});
+  const [carregandoAnexos, setCarregandoAnexos] = useState<Record<string, boolean>>({});
   const { mostrar } = useToasts();
   const { usuarioId } = useLoja();
   const [supabase] = useState(() => criarClienteNavegador());
@@ -75,6 +86,25 @@ export function QuadroCanal({
       for (const timer of Object.values(timers.current)) clearTimeout(timer);
     };
   }, []);
+
+  async function recarregarAnexos(id: string) {
+    setCarregandoAnexos((atual) => ({ ...atual, [id]: true }));
+    try {
+      const anexos = await listarAnexos(supabase, id);
+      const comUrl = await Promise.all(
+        anexos.map(async (anexo) => {
+          if (anexo.tipo !== "imagem") return anexo;
+          const resultado = await gerarUrlAssinadaAction(anexo.url);
+          return resultado.ok ? { ...anexo, url: resultado.url } : anexo;
+        }),
+      );
+      setAnexosPorId((atual) => ({ ...atual, [id]: comUrl }));
+    } catch {
+      mostrar("Não foi possível carregar os anexos.");
+    } finally {
+      setCarregandoAnexos((atual) => ({ ...atual, [id]: false }));
+    }
+  }
 
   const valor = useMemo<Ctx>(
     () => ({
@@ -170,7 +200,58 @@ export function QuadroCanal({
         });
       },
 
-      anexosPorConteudo: () => [],
+      anexosPorConteudo: (id) => anexosPorId[id] ?? [],
+
+      carregarAnexos: async (id) => {
+        if (anexosPorId[id] || carregandoAnexos[id]) return;
+        await recarregarAnexos(id);
+      },
+
+      enviarImagem: async (id, arquivo) => {
+        const validacao = validarImagem(arquivo);
+        if (!validacao.ok) {
+          mostrar(validacao.erro);
+          return;
+        }
+
+        const conteudo = conteudos.find((c) => c.id === id);
+        if (!conteudo) return;
+
+        const extensao = arquivo.name.includes(".") ? arquivo.name.split(".").pop() : "png";
+        const caminho = `${conteudo.canalId}/${id}/${crypto.randomUUID()}.${extensao}`;
+
+        try {
+          const { error: erroUpload } = await supabase.storage
+            .from("anexos")
+            .upload(caminho, arquivo, { contentType: arquivo.type });
+          if (erroUpload) throw erroUpload;
+
+          await criarAnexoImagem(supabase, { contentId: id, caminho, nome: arquivo.name });
+          await recarregarAnexos(id);
+        } catch {
+          mostrar("Não foi possível enviar a imagem. Tente novamente.");
+        }
+      },
+
+      adicionarLink: async (id, dados) => {
+        try {
+          await criarAnexoLink(supabase, { contentId: id, url: dados.url, nome: dados.nome });
+          await recarregarAnexos(id);
+        } catch {
+          mostrar("Não foi possível adicionar o link. Tente novamente.");
+        }
+      },
+
+      removerAnexo: async (id, anexoId) => {
+        const anteriores = anexosPorId[id] ?? [];
+        setAnexosPorId((atual) => ({ ...atual, [id]: anteriores.filter((a) => a.id !== anexoId) }));
+        try {
+          await excluirAnexo(supabase, anexoId);
+        } catch {
+          setAnexosPorId((atual) => ({ ...atual, [id]: anteriores }));
+          mostrar("Não foi possível remover o anexo. Tente novamente.");
+        }
+      },
 
       comentariosPorConteudo: (id) => comentariosEfemeros[id] ?? [],
 
@@ -183,7 +264,7 @@ export function QuadroCanal({
           ],
         })),
     }),
-    [conteudos, aberto, comentariosEfemeros, canalId, supabase, mostrar, usuarioId],
+    [conteudos, aberto, comentariosEfemeros, anexosPorId, carregandoAnexos, canalId, supabase, mostrar, usuarioId],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

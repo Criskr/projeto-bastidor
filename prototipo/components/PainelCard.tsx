@@ -18,10 +18,26 @@ import { useQuadro } from "@/lib/quadro";
 import type { Canal } from "@/lib/canais/tipos";
 
 export default function PainelCard({ canal }: { canal: Canal }) {
-  const { conteudos, aberto, abrir, atualizar, remover, comentariosPorConteudo, comentar } = useQuadro();
+  const {
+    conteudos,
+    aberto,
+    abrir,
+    atualizar,
+    remover,
+    comentariosPorConteudo,
+    comentar,
+    anexosPorConteudo,
+    carregarAnexos,
+    enviarImagem,
+    adicionarLink,
+    removerAnexo,
+  } = useQuadro();
   const conteudo = conteudos.find((c) => c.id === aberto) ?? null;
   const [salvo, setSalvo] = useState(false);
   const [novoComentario, setNovoComentario] = useState("");
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkNome, setLinkNome] = useState("");
+  const [enviandoImagem, setEnviandoImagem] = useState(false);
   const editorRef = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -39,10 +55,32 @@ export default function PainelCard({ canal }: { canal: Canal }) {
     return () => window.removeEventListener("keydown", esc);
   }, [abrir]);
 
+  useEffect(() => {
+    if (aberto) carregarAnexos(aberto);
+  }, [aberto, carregarAnexos]);
+
   if (!conteudo) return null;
 
   const dias = diasAte(conteudo.publicarEm);
   const comentarios = comentariosPorConteudo(conteudo.id);
+  const anexos = anexosPorConteudo(conteudo.id);
+
+  async function aoEscolherArquivo(evento: React.ChangeEvent<HTMLInputElement>) {
+    const arquivo = evento.target.files?.[0];
+    evento.target.value = "";
+    if (!arquivo || !conteudo) return;
+    setEnviandoImagem(true);
+    await enviarImagem(conteudo.id, arquivo);
+    setEnviandoImagem(false);
+  }
+
+  async function aoAdicionarLink(evento: React.FormEvent) {
+    evento.preventDefault();
+    if (!linkUrl.trim() || !conteudo) return;
+    await adicionarLink(conteudo.id, { url: linkUrl.trim(), nome: linkNome.trim() || linkUrl.trim() });
+    setLinkUrl("");
+    setLinkNome("");
+  }
 
   function salvarComAtraso(campos: Parameters<typeof atualizar>[1]) {
     if (!conteudo) return;
@@ -202,14 +240,67 @@ export default function PainelCard({ canal }: { canal: Canal }) {
           <section className="mt-6">
             <p className="mono-etiqueta mb-2">Anexos</p>
             <div className="flex flex-col gap-1.5">
+              {anexos.map((a) => (
+                <div
+                  key={a.id}
+                  className="flex items-center gap-2.5 rounded-lg border border-linha px-3 py-2 text-sm"
+                >
+                  {a.tipo === "imagem" ? (
+                    <a href={a.url} target="_blank" rel="noreferrer" className="shrink-0">
+                      <img src={a.url} alt={a.nome ?? ""} className="h-8 w-8 rounded object-cover" />
+                    </a>
+                  ) : (
+                    <a href={a.url} target="_blank" rel="noreferrer" className="shrink-0">
+                      <img
+                        src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(a.url)}&sz=32`}
+                        alt=""
+                        className="h-4 w-4"
+                      />
+                    </a>
+                  )}
+                  <a
+                    href={a.tipo === "link" ? a.url : undefined}
+                    target={a.tipo === "link" ? "_blank" : undefined}
+                    rel="noreferrer"
+                    className="truncate"
+                  >
+                    {a.nome ?? a.url}
+                  </a>
+                  <span className="mono-etiqueta ml-auto">{a.tipo}</span>
+                  <button
+                    onClick={() => removerAnexo(conteudo.id, a.id)}
+                    aria-label={`Remover ${a.nome ?? "anexo"}`}
+                    className="grid h-6 w-6 shrink-0 place-items-center rounded text-tinta-3 transition-colors hover:bg-papel hover:text-alerta"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              ))}
+
               <div className="flex gap-2">
-                <button className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-dashed border-linha py-2.5 text-sm text-tinta-2 transition-colors hover:border-acao hover:text-acao">
-                  <ImagePlus size={15} /> Enviar imagem
-                </button>
-                <button className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-dashed border-linha py-2.5 text-sm text-tinta-2 transition-colors hover:border-acao hover:text-acao">
-                  <Link2 size={15} /> Adicionar link
-                </button>
+                <label className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-linha py-2.5 text-sm text-tinta-2 transition-colors hover:border-acao hover:text-acao">
+                  <ImagePlus size={15} /> {enviandoImagem ? "Enviando..." : "Enviar imagem"}
+                  <input type="file" accept="image/*" className="hidden" disabled={enviandoImagem} onChange={aoEscolherArquivo} />
+                </label>
               </div>
+
+              <form onSubmit={aoAdicionarLink} className="flex gap-2">
+                <input
+                  value={linkUrl}
+                  onChange={(e) => setLinkUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="flex-1 rounded-lg border border-linha bg-papel px-3 py-2 text-sm outline-none placeholder:text-tinta-3 focus-visible:border-acao"
+                />
+                <input
+                  value={linkNome}
+                  onChange={(e) => setLinkNome(e.target.value)}
+                  placeholder="Nome (opcional)"
+                  className="w-32 rounded-lg border border-linha bg-papel px-3 py-2 text-sm outline-none placeholder:text-tinta-3 focus-visible:border-acao"
+                />
+                <button className="flex items-center gap-1.5 rounded-lg border border-linha px-3 py-2 text-sm text-tinta-2 transition-colors hover:text-tinta">
+                  <Link2 size={15} /> Adicionar
+                </button>
+              </form>
             </div>
           </section>
 
