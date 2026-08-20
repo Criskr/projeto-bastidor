@@ -22,7 +22,7 @@ export default async function PaginaCanal({ params }: { params: Promise<{ id: st
   const conteudosIniciais = await listarConteudos(supabase, id);
 
   return (
-    <QuadroCanal canalId={id} conteudosIniciais={conteudosIniciais}>
+    <QuadroCanal key={id} canalId={id} conteudosIniciais={conteudosIniciais}>
       <QuadroKanban canal={canal} />
     </QuadroCanal>
   );

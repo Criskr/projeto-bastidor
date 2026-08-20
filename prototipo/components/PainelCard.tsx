@@ -26,8 +26,12 @@ export default function PainelCard({ canal }: { canal: Canal }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (conteudo && editorRef.current) editorRef.current.innerHTML = conteudo.roteiro;
-  }, [conteudo?.id]);
+    if (!conteudo || !editorRef.current) return;
+    if (document.activeElement === editorRef.current) return;
+    if (editorRef.current.innerHTML !== conteudo.roteiro) {
+      editorRef.current.innerHTML = conteudo.roteiro;
+    }
+  }, [conteudo?.id, conteudo?.roteiro]);
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && abrir(null);

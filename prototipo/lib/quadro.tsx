@@ -1,19 +1,29 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useRef, useState } from "react";
 import { criarClienteNavegador } from "@/lib/supabase/client";
 import { criarConteudo, atualizarConteudo, excluirConteudo } from "@/lib/conteudos/operacoes";
 import { calcularPosicao } from "@/lib/conteudos/posicao";
 import { useToasts } from "@/lib/toasts";
+import { useLoja, type Status } from "@/lib/loja";
 import type { Conteudo } from "@/lib/conteudos/tipos";
-import type { Status } from "@/lib/loja";
 
 export type Anexo = { id: string; tipo: "imagem" | "link"; nome: string; url: string };
 export type Comentario = { id: string; autor: string; inicial: string; texto: string; quando: string };
 
-type CampoEditavel = Partial<
+export type CampoEditavel = Partial<
   Pick<Conteudo, "titulo" | "tipoId" | "notas" | "roteiro" | "publicarEm">
 >;
+
+/** Devolve só as chaves de `campos` lidas de `conteudo`, para poder reverter
+ * exatamente o que um lote de autosave alterou — nunca o card inteiro. */
+export function extrairCamposAnteriores(conteudo: Conteudo, campos: CampoEditavel): CampoEditavel {
+  const resultado: Record<string, unknown> = {};
+  for (const chave of Object.keys(campos) as (keyof CampoEditavel)[]) {
+    resultado[chave] = conteudo[chave];
+  }
+  return resultado as CampoEditavel;
+}
 
 type Ctx = {
   conteudos: Conteudo[];
@@ -30,6 +40,8 @@ type Ctx = {
 
 const Contexto = createContext<Ctx | null>(null);
 
+const ATRASO_AUTOSAVE_MS = 500;
+
 export function QuadroCanal({
   canalId,
   conteudosIniciais,
@@ -43,7 +55,16 @@ export function QuadroCanal({
   const [aberto, abrir] = useState<string | null>(null);
   const [comentariosEfemeros, setComentariosEfemeros] = useState<Record<string, Comentario[]>>({});
   const { mostrar } = useToasts();
+  const { usuarioId } = useLoja();
   const [supabase] = useState(() => criarClienteNavegador());
+
+  // Por card: campos ainda não persistidos (acumulados durante o debounce) e
+  // o valor desses mesmos campos ANTES do lote começar — para reverter só o
+  // que falhou, nunca o array inteiro (que pode ter mudado por outra ação
+  // nesse meio-tempo).
+  const pendentes = useRef<Record<string, CampoEditavel>>({});
+  const antesDoLote = useRef<Record<string, CampoEditavel>>({});
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   const valor = useMemo<Ctx>(
     () => ({
@@ -52,11 +73,11 @@ export function QuadroCanal({
       abrir,
 
       mover: (id, status, indice) => {
-        const anterior = conteudos;
-        const alvo = anterior.find((c) => c.id === id);
+        const alvo = conteudos.find((c) => c.id === id);
         if (!alvo) return;
+        const anterior: Pick<Conteudo, "status" | "posicao"> = { status: alvo.status, posicao: alvo.posicao };
 
-        const naColunaDestino = anterior
+        const naColunaDestino = conteudos
           .filter((c) => c.id !== id && c.canalId === alvo.canalId && c.status === status)
           .sort((a, b) => a.posicao - b.posicao);
         const posicao = calcularPosicao(
@@ -67,19 +88,34 @@ export function QuadroCanal({
         setConteudos((atual) => atual.map((c) => (c.id === id ? { ...c, status, posicao } : c)));
 
         atualizarConteudo(supabase, id, { status, posicao }).catch(() => {
-          setConteudos(anterior);
+          setConteudos((atual) => atual.map((c) => (c.id === id ? { ...c, ...anterior } : c)));
           mostrar("Não foi possível mover o card. Tente novamente.");
         });
       },
 
       atualizar: (id, campos) => {
-        const anterior = conteudos;
         setConteudos((atual) => atual.map((c) => (c.id === id ? { ...c, ...campos } : c)));
 
-        atualizarConteudo(supabase, id, campos).catch(() => {
-          setConteudos(anterior);
-          mostrar("Não foi possível salvar. Tente novamente.");
-        });
+        if (!pendentes.current[id]) {
+          const atual = conteudos.find((c) => c.id === id);
+          antesDoLote.current[id] = atual ? extrairCamposAnteriores(atual, campos) : {};
+          pendentes.current[id] = {};
+        }
+        pendentes.current[id] = { ...pendentes.current[id], ...campos };
+
+        if (timers.current[id]) clearTimeout(timers.current[id]);
+        timers.current[id] = setTimeout(() => {
+          const paraSalvar = pendentes.current[id];
+          const paraReverter = antesDoLote.current[id];
+          delete pendentes.current[id];
+          delete antesDoLote.current[id];
+          delete timers.current[id];
+
+          atualizarConteudo(supabase, id, paraSalvar).catch(() => {
+            setConteudos((atual) => atual.map((c) => (c.id === id ? { ...c, ...paraReverter } : c)));
+            mostrar("Não foi possível salvar. Tente novamente.");
+          });
+        }, ATRASO_AUTOSAVE_MS);
       },
 
       criar: async (status) => {
@@ -103,7 +139,7 @@ export function QuadroCanal({
             status,
             publicarEm: null,
             posicao,
-            criadoPor: "",
+            criadoPor: usuarioId ?? "",
           };
           setConteudos((atual) => [...atual, novo]);
           return id;
@@ -114,11 +150,12 @@ export function QuadroCanal({
       },
 
       remover: (id) => {
-        const anterior = conteudos;
+        const removido = conteudos.find((c) => c.id === id);
+        if (!removido) return;
         setConteudos((atual) => atual.filter((c) => c.id !== id));
 
         excluirConteudo(supabase, id).catch(() => {
-          setConteudos(anterior);
+          setConteudos((atual) => (atual.some((c) => c.id === id) ? atual : [...atual, removido]));
           mostrar("Não foi possível excluir o card. Tente novamente.");
         });
       },
@@ -136,7 +173,7 @@ export function QuadroCanal({
           ],
         })),
     }),
-    [conteudos, aberto, comentariosEfemeros, canalId, supabase, mostrar],
+    [conteudos, aberto, comentariosEfemeros, canalId, supabase, mostrar, usuarioId],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

@@ -25,6 +25,7 @@ import PainelCard from "@/components/PainelCard";
 export default function QuadroKanban({ canal }: { canal: Canal }) {
   const { conteudos, mover, criar, abrir } = useQuadro();
   const [arrastando, setArrastando] = useState<string | null>(null);
+  const [criando, setCriando] = useState(false);
 
   const sensores = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
@@ -45,12 +46,18 @@ export default function QuadroKanban({ canal }: { canal: Canal }) {
 
     const alvo = conteudos.find((c) => c.id === idAlvo);
     if (!alvo || alvo.id === idAtivo) return;
-    const lista = porColuna(alvo.status).filter((c) => c.id !== idAtivo);
-    mover(idAtivo, alvo.status, lista.indexOf(alvo));
+    const listaComAtivo = porColuna(alvo.status);
+    const indiceAtivoAntes = listaComAtivo.findIndex((c) => c.id === idAtivo);
+    const lista = listaComAtivo.filter((c) => c.id !== idAtivo);
+    const indiceAlvo = lista.indexOf(alvo);
+    const arrastandoParaBaixo = indiceAtivoAntes !== -1 && indiceAtivoAntes < listaComAtivo.indexOf(alvo);
+    mover(idAtivo, alvo.status, arrastandoParaBaixo ? indiceAlvo + 1 : indiceAlvo);
   }
 
   async function aoAdicionar(status: Status) {
+    setCriando(true);
     const id = await criar(status);
+    setCriando(false);
     if (id) abrir(id);
   }
 
@@ -102,6 +109,7 @@ export default function QuadroKanban({ canal }: { canal: Canal }) {
               itens={porColuna(coluna.id)}
               canal={canal}
               aoAdicionar={() => aoAdicionar(coluna.id)}
+              criando={criando}
             />
           ))}
         </div>
@@ -122,12 +130,14 @@ function Coluna({
   itens,
   canal,
   aoAdicionar,
+  criando,
 }: {
   id: Status;
   nome: string;
   itens: Conteudo[];
   canal: Canal;
   aoAdicionar: () => void;
+  criando: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
 
@@ -138,8 +148,9 @@ function Coluna({
         <span className="font-mono text-[11px] text-tinta-3">{itens.length}</span>
         <button
           onClick={aoAdicionar}
+          disabled={criando}
           aria-label={`Adicionar em ${nome}`}
-          className="ml-auto grid h-6 w-6 place-items-center rounded text-tinta-3 transition-colors hover:bg-superficie hover:text-tinta"
+          className="ml-auto grid h-6 w-6 place-items-center rounded text-tinta-3 transition-colors hover:bg-superficie hover:text-tinta disabled:pointer-events-none disabled:opacity-50"
         >
           <Plus size={14} />
         </button>
@@ -160,7 +171,8 @@ function Coluna({
         {itens.length === 0 && (
           <button
             onClick={aoAdicionar}
-            className="m-1 rounded-lg border border-dashed border-linha py-6 text-[13px] text-tinta-3 transition-colors hover:border-acao hover:text-acao"
+            disabled={criando}
+            className="m-1 rounded-lg border border-dashed border-linha py-6 text-[13px] text-tinta-3 transition-colors hover:border-acao hover:text-acao disabled:pointer-events-none disabled:opacity-50"
           >
             Arraste um card ou crie um novo
           </button>
