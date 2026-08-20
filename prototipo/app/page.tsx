@@ -2,15 +2,17 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, Plus } from "lucide-react";
 import Fita from "@/components/Fita";
 import DialogoNovoCanal from "@/components/DialogoNovoCanal";
 import { COLUNAS, diasAte, useLoja } from "@/lib/loja";
+import { useConteudosComPrazo } from "@/lib/conteudos/hooks";
 
 export default function Painel() {
   const { canais, canalPorId } = useLoja();
-  const conteudos: { id: string; canalId: string; titulo: string; status: string; publicarEm: string | null }[] = [];
-  const abrir = (_id: string) => {};
+  const { conteudos } = useConteudosComPrazo();
+  const router = useRouter();
   const [dialogoAberto, setDialogoAberto] = useState(false);
 
   const proximos = conteudos
@@ -117,7 +119,7 @@ export default function Painel() {
             return (
               <button
                 key={c.id}
-                onClick={() => abrir(c.id)}
+                onClick={() => router.push(`/canal/${canal.id}`)}
                 className="flex w-full items-center gap-3 border-b border-linha px-4 py-3 text-left transition-colors last:border-0 hover:bg-papel"
               >
                 <span className="h-7 w-1 shrink-0 rounded-full" style={{ background: canal.cor }} />

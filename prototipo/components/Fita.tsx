@@ -1,15 +1,17 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { diasAte, useLoja } from "@/lib/loja";
+import { useConteudosComPrazo } from "@/lib/conteudos/hooks";
 
 const OPCOES_PERIODO = [14, 30] as const;
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
 export default function Fita() {
   const { canalPorId } = useLoja();
-  const conteudos: { id: string; canalId: string; titulo: string; status: string; publicarEm: string | null }[] = [];
-  const abrir = (_id: string) => {};
+  const { conteudos } = useConteudosComPrazo();
+  const router = useRouter();
   const [periodo, setPeriodo] = useState<(typeof OPCOES_PERIODO)[number]>(14);
 
   const dias = Array.from({ length: periodo }, (_, i) => {
@@ -79,7 +81,7 @@ export default function Fita() {
                   return (
                     <button
                       key={c.id}
-                      onClick={() => abrir(c.id)}
+                      onClick={() => router.push(`/canal/${canal.id}`)}
                       title={`${c.titulo} — ${canal.nome}`}
                       className="group flex items-center gap-1.5 rounded pl-1.5 text-left transition-colors hover:bg-papel"
                       style={{ borderLeft: `3px solid ${canal.cor}` }}
