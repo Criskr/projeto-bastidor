@@ -46,9 +46,9 @@ export default function Calendario() {
 
   const navegar = (direcao: 1 | -1) =>
     setReferencia((atual) => {
+      if (visao === "mes") return new Date(atual.getFullYear(), atual.getMonth() + direcao, 1);
       const d = new Date(atual);
-      if (visao === "mes") d.setMonth(d.getMonth() + direcao);
-      else d.setDate(d.getDate() + direcao * 7);
+      d.setDate(d.getDate() + direcao * 7);
       return d;
     });
 

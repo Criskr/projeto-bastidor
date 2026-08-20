@@ -40,7 +40,7 @@ describe("listarConteudosComPrazo", () => {
     const conteudos = await listarConteudosComPrazo(membro.cliente);
     const conteudo = conteudos.find((c) => c.id === comPrazoId);
     expect(conteudo?.canalId).toBe(canalId);
-    expect(conteudo?.publicarEm.slice(0, 10)).toBe("2026-09-15");
+    expect(conteudo?.publicarEm).toBe("2026-09-15");
     expect(conteudo?.status).toBe("ideia");
   });
 
