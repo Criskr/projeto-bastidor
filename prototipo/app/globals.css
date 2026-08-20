@@ -46,9 +46,12 @@ body {
   color: var(--color-tinta-3);
 }
 
-.editor-roteiro:empty::before {
-  content: attr(data-vazio);
+.editor-roteiro .is-editor-empty::before {
+  content: attr(data-placeholder);
   color: var(--color-tinta-3);
+  float: left;
+  height: 0;
+  pointer-events: none;
 }
 .editor-roteiro h2 {
   font-family: var(--font-display);

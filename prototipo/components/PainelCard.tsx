@@ -13,6 +13,10 @@ import {
   Type,
   X,
 } from "lucide-react";
+import { EditorContent, useEditor } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
+import StarterKit from "@tiptap/starter-kit";
+import Placeholder from "@tiptap/extension-placeholder";
 import { COLUNAS, diasAte } from "@/lib/loja";
 import { useQuadro } from "@/lib/quadro";
 import type { Canal } from "@/lib/canais/tipos";
@@ -38,22 +42,41 @@ export default function PainelCard({ canal }: { canal: Canal }) {
   const [linkUrl, setLinkUrl] = useState("");
   const [linkNome, setLinkNome] = useState("");
   const [enviandoImagem, setEnviandoImagem] = useState(false);
-  const editorRef = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    if (!conteudo || !editorRef.current) return;
-    if (document.activeElement === editorRef.current) return;
-    if (editorRef.current.innerHTML !== conteudo.roteiro) {
-      editorRef.current.innerHTML = conteudo.roteiro;
-    }
-  }, [conteudo?.id, conteudo?.roteiro]);
+  function salvarComAtraso(campos: Parameters<typeof atualizar>[1]) {
+    if (!conteudo) return;
+    atualizar(conteudo.id, campos);
+    if (timer.current) clearTimeout(timer.current);
+    setSalvo(false);
+    timer.current = setTimeout(() => setSalvo(true), 800);
+  }
+
+  const editor = useEditor({
+    extensions: [StarterKit, Placeholder.configure({ placeholder: "Comece a escrever o roteiro…" })],
+    content: conteudo?.roteiro ?? "",
+    immediatelyRender: false,
+    onUpdate: ({ editor }) => {
+      if (conteudo) salvarComAtraso({ roteiro: editor.getHTML() });
+    },
+    editorProps: {
+      attributes: { class: "editor-roteiro min-h-40 text-[15px] leading-relaxed outline-none" },
+    },
+  });
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && abrir(null);
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [abrir]);
+
+  useEffect(() => {
+    if (!editor || !conteudo) return;
+    if (editor.isFocused) return;
+    if (editor.getHTML() !== conteudo.roteiro) {
+      editor.commands.setContent(conteudo.roteiro, { emitUpdate: false });
+    }
+  }, [editor, conteudo?.id, conteudo?.roteiro]);
 
   useEffect(() => {
     if (aberto) carregarAnexos(aberto);
@@ -81,20 +104,6 @@ export default function PainelCard({ canal }: { canal: Canal }) {
     setLinkUrl("");
     setLinkNome("");
   }
-
-  function salvarComAtraso(campos: Parameters<typeof atualizar>[1]) {
-    if (!conteudo) return;
-    atualizar(conteudo.id, campos);
-    if (timer.current) clearTimeout(timer.current);
-    setSalvo(false);
-    timer.current = setTimeout(() => setSalvo(true), 800);
-  }
-
-  const comando = (cmd: string, valor?: string) => {
-    document.execCommand(cmd, false, valor);
-    editorRef.current?.focus();
-    salvarComAtraso({ roteiro: editorRef.current?.innerHTML ?? "" });
-  };
 
   const botaoFerramenta =
     "grid h-8 w-8 place-items-center rounded-md text-tinta-2 transition-colors hover:bg-papel hover:text-tinta";
@@ -199,42 +208,47 @@ export default function PainelCard({ canal }: { canal: Canal }) {
           </section>
 
           <section className="mt-6">
-            <div className="mb-1 flex items-center justify-between">
-              <p className="mono-etiqueta">Roteiro</p>
-              <div className="flex items-center gap-0.5">
-                <button onClick={() => comando("formatBlock", "h2")} aria-label="Título" className={botaoFerramenta}>
+            <p className="mono-etiqueta mb-2">Roteiro</p>
+            {editor && (
+              <BubbleMenu editor={editor} className="flex items-center gap-0.5 rounded-lg border border-linha bg-superficie p-1 shadow-[0_8px_24px_-8px_rgba(20,22,26,0.35)]">
+                <button
+                  onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+                  aria-label="Título"
+                  className={`${botaoFerramenta} ${editor.isActive("heading", { level: 2 }) ? "bg-acao-fraca text-acao" : ""}`}
+                >
                   <Type size={14} />
                 </button>
-                <button onClick={() => comando("bold")} aria-label="Negrito" className={botaoFerramenta}>
+                <button
+                  onClick={() => editor.chain().focus().toggleBold().run()}
+                  aria-label="Negrito"
+                  className={`${botaoFerramenta} ${editor.isActive("bold") ? "bg-acao-fraca text-acao" : ""}`}
+                >
                   <Bold size={14} />
                 </button>
-                <button onClick={() => comando("italic")} aria-label="Itálico" className={botaoFerramenta}>
+                <button
+                  onClick={() => editor.chain().focus().toggleItalic().run()}
+                  aria-label="Itálico"
+                  className={`${botaoFerramenta} ${editor.isActive("italic") ? "bg-acao-fraca text-acao" : ""}`}
+                >
                   <Italic size={14} />
                 </button>
                 <button
-                  onClick={() => comando("insertUnorderedList")}
+                  onClick={() => editor.chain().focus().toggleBulletList().run()}
                   aria-label="Lista"
-                  className={botaoFerramenta}
+                  className={`${botaoFerramenta} ${editor.isActive("bulletList") ? "bg-acao-fraca text-acao" : ""}`}
                 >
                   <List size={14} />
                 </button>
                 <button
-                  onClick={() => comando("formatBlock", "blockquote")}
+                  onClick={() => editor.chain().focus().toggleBlockquote().run()}
                   aria-label="Citação"
-                  className={botaoFerramenta}
+                  className={`${botaoFerramenta} ${editor.isActive("blockquote") ? "bg-acao-fraca text-acao" : ""}`}
                 >
                   <Quote size={14} />
                 </button>
-              </div>
-            </div>
-            <div
-              ref={editorRef}
-              contentEditable
-              suppressContentEditableWarning
-              data-vazio="Comece a escrever o roteiro…"
-              onInput={() => salvarComAtraso({ roteiro: editorRef.current?.innerHTML ?? "" })}
-              className="editor-roteiro min-h-40 rounded-lg border border-transparent py-1 text-[15px] leading-relaxed outline-none focus:border-linha focus:px-3"
-            />
+              </BubbleMenu>
+            )}
+            <EditorContent editor={editor} className="rounded-lg border border-transparent focus-within:border-linha focus-within:px-3" />
           </section>
 
           <section className="mt-6">
