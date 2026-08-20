@@ -20,11 +20,12 @@ export async function gerarConvite(supabase: SupabaseClient, canalId: string): P
   return data.id as string;
 }
 
-export async function revogarConvite(supabase: SupabaseClient, id: string) {
+export async function revogarConvite(supabase: SupabaseClient, canalId: string) {
   const { error, count } = await supabase
     .from("invites")
     .update({ revogado_em: new Date().toISOString() }, { count: "exact" })
-    .eq("id", id);
+    .eq("channel_id", canalId)
+    .is("revogado_em", null);
   if (error) throw error;
-  if (!count) throw new Error("convite não encontrado ou sem permissão para revogar");
+  if (!count) throw new Error("nenhum convite ativo para revogar");
 }

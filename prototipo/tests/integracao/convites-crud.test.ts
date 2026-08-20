@@ -48,7 +48,7 @@ describe("operações de convites", () => {
 
   it("revogarConvite marca revogado_em e buscarConviteAtivo para de devolvê-lo", async () => {
     const convite = await buscarConviteAtivo(dono.cliente, canalId);
-    await revogarConvite(dono.cliente, convite!.id);
+    await revogarConvite(dono.cliente, canalId);
 
     const { data } = await admin.from("invites").select("revogado_em").eq("id", convite!.id).single();
     expect(data?.revogado_em).not.toBeNull();
@@ -60,7 +60,13 @@ describe("operações de convites", () => {
   it("quem não é dono não consegue gerar nem revogar convite", async () => {
     await expect(gerarConvite(outro.cliente, canalId)).rejects.toThrow();
 
-    const id = await gerarConvite(dono.cliente, canalId);
-    await expect(revogarConvite(outro.cliente, id)).rejects.toThrow();
+    await gerarConvite(dono.cliente, canalId);
+    await expect(revogarConvite(outro.cliente, canalId)).rejects.toThrow();
+  });
+
+  it("quem não é dono não consegue ler o convite ativo", async () => {
+    await gerarConvite(dono.cliente, canalId);
+    const convite = await buscarConviteAtivo(outro.cliente, canalId);
+    expect(convite).toBeNull();
   });
 });

@@ -29,16 +29,19 @@ export async function middleware(request: NextRequest) {
 
   if (!user) {
     if (request.nextUrl.pathname.startsWith("/convite/")) {
-      const token = request.nextUrl.pathname.split("/convite/")[1];
+      const token = /^\/convite\/([^/]+)/.exec(request.nextUrl.pathname)?.[1];
       const url = request.nextUrl.clone();
       url.pathname = "/login";
       const redirecionamento = NextResponse.redirect(url);
-      redirecionamento.cookies.set("bastidor:convite", token, {
-        httpOnly: true,
-        sameSite: "lax",
-        maxAge: 60 * 30,
-        path: "/",
-      });
+      if (token) {
+        redirecionamento.cookies.set("bastidor:convite", token, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          maxAge: 60 * 30,
+          path: "/",
+        });
+      }
       return redirecionamento;
     }
 

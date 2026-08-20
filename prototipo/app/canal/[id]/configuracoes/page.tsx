@@ -13,6 +13,7 @@ import { listarMembros } from "@/lib/membros/consultas";
 import { removerMembroAction } from "@/lib/membros/acoes";
 import { buscarConviteAtivo } from "@/lib/convites/consultas";
 import { gerarConviteAction, revogarConviteAction } from "@/lib/convites/acoes";
+import { useToasts } from "@/lib/toasts";
 import type { Membro } from "@/lib/membros/tipos";
 import type { Convite } from "@/lib/convites/tipos";
 
@@ -20,6 +21,7 @@ export default function ConfiguracoesCanal() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { canalPorId, usuarioId } = useLoja();
+  const { mostrar } = useToasts();
   const canal = canalPorId(id);
 
   const [nome, setNome] = useState(canal?.nome ?? "");
@@ -36,8 +38,12 @@ export default function ConfiguracoesCanal() {
   useEffect(() => {
     if (!canal) return;
     const supabase = criarClienteNavegador();
-    listarMembros(supabase, canal.id).then(setMembros).catch(() => {});
-    buscarConviteAtivo(supabase, canal.id).then(setConvite).catch(() => {});
+    listarMembros(supabase, canal.id)
+      .then(setMembros)
+      .catch(() => mostrar("Não foi possível carregar os membros."));
+    buscarConviteAtivo(supabase, canal.id)
+      .then(setConvite)
+      .catch(() => mostrar("Não foi possível carregar o convite ativo."));
   }, [canal?.id]);
 
   if (!canal) {
@@ -123,10 +129,12 @@ export default function ConfiguracoesCanal() {
   }
 
   async function aoRevogarConvite() {
-    if (!canal || !convite) return;
-    const resultado = await revogarConviteAction(canal.id, convite.id);
+    if (!canal) return;
+    const resultado = await revogarConviteAction(canal.id);
     if (resultado.ok) {
-      setConvite(null);
+      const supabase = criarClienteNavegador();
+      const atual = await buscarConviteAtivo(supabase, canal.id);
+      setConvite(atual);
     } else {
       setErro(resultado.erro);
     }
