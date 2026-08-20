@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { criarClienteNavegador } from "@/lib/supabase/client";
 import { criarConteudo, atualizarConteudo, excluirConteudo } from "@/lib/conteudos/operacoes";
 import { calcularPosicao } from "@/lib/conteudos/posicao";
@@ -65,6 +65,16 @@ export function QuadroCanal({
   const pendentes = useRef<Record<string, CampoEditavel>>({});
   const antesDoLote = useRef<Record<string, CampoEditavel>>({});
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  // Ao desmontar (ex.: trocar de canal, o que agora força remontagem via
+  // key={id}), cancela os timers de autosave pendentes — sem isso, um
+  // debounce em andamento continuaria persistindo (e podendo mostrar um
+  // toast de erro) para um quadro que o usuário já deixou.
+  useEffect(() => {
+    return () => {
+      for (const timer of Object.values(timers.current)) clearTimeout(timer);
+    };
+  }, []);
 
   const valor = useMemo<Ctx>(
     () => ({
