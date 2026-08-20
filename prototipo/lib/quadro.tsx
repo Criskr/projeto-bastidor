@@ -16,6 +16,18 @@ import type { Anexo } from "@/lib/anexos/tipos";
 export type { Anexo } from "@/lib/anexos/tipos";
 export type Comentario = { id: string; autor: string; inicial: string; texto: string; quando: string };
 
+/** Anexo em cache no quadro: `url` continua sendo o caminho bruto no Storage
+ * (imagem) ou a URL externa (link) — o valor que finding 4 precisa para
+ * saber o que apagar do Storage. `urlExibicao` é o que de fato deve ir num
+ * `src`/`href`: a URL assinada para imagens, ou a própria `url` para links. */
+export type AnexoExibicao = Anexo & { urlExibicao: string };
+
+function extensaoSegura(nomeArquivo: string): string {
+  const bruta = nomeArquivo.includes(".") ? (nomeArquivo.split(".").pop() ?? "") : "";
+  const limpa = bruta.replace(/[^a-z0-9]/gi, "").toLowerCase();
+  return limpa.slice(0, 8) || "png";
+}
+
 export type CampoEditavel = Partial<
   Pick<Conteudo, "titulo" | "tipoId" | "notas" | "roteiro" | "publicarEm">
 >;
@@ -38,7 +50,7 @@ type Ctx = {
   remover: (id: string) => void;
   aberto: string | null;
   abrir: (id: string | null) => void;
-  anexosPorConteudo: (id: string) => Anexo[];
+  anexosPorConteudo: (id: string) => AnexoExibicao[];
   carregarAnexos: (id: string) => Promise<void>;
   enviarImagem: (id: string, arquivo: File) => Promise<void>;
   adicionarLink: (id: string, dados: { url: string; nome: string }) => Promise<void>;
@@ -63,7 +75,7 @@ export function QuadroCanal({
   const [conteudos, setConteudos] = useState<Conteudo[]>(conteudosIniciais);
   const [aberto, abrir] = useState<string | null>(null);
   const [comentariosEfemeros, setComentariosEfemeros] = useState<Record<string, Comentario[]>>({});
-  const [anexosPorId, setAnexosPorId] = useState<Record<string, Anexo[]>>({});
+  const [anexosPorId, setAnexosPorId] = useState<Record<string, AnexoExibicao[]>>({});
   const [carregandoAnexos, setCarregandoAnexos] = useState<Record<string, boolean>>({});
   const { mostrar } = useToasts();
   const { usuarioId } = useLoja();
@@ -93,12 +105,13 @@ export function QuadroCanal({
       const anexos = await listarAnexos(supabase, id);
       const comUrl = await Promise.all(
         anexos.map(async (anexo) => {
-          if (anexo.tipo !== "imagem") return anexo;
+          if (anexo.tipo !== "imagem") return { ...anexo, urlExibicao: anexo.url };
           const resultado = await gerarUrlAssinadaAction(anexo.url);
-          return resultado.ok ? { ...anexo, url: resultado.url } : anexo;
+          return { ...anexo, urlExibicao: resultado.ok ? resultado.url : anexo.url };
         }),
       );
       setAnexosPorId((atual) => ({ ...atual, [id]: comUrl }));
+      setConteudos((atual) => atual.map((c) => (c.id === id ? { ...c, totalAnexos: comUrl.length } : c)));
     } catch {
       mostrar("Não foi possível carregar os anexos.");
     } finally {
@@ -180,6 +193,7 @@ export function QuadroCanal({
             publicarEm: null,
             posicao,
             criadoPor: usuarioId ?? "",
+            totalAnexos: 0,
           };
           setConteudos((atual) => [...atual, novo]);
           return id;
@@ -217,7 +231,7 @@ export function QuadroCanal({
         const conteudo = conteudos.find((c) => c.id === id);
         if (!conteudo) return;
 
-        const extensao = arquivo.name.includes(".") ? arquivo.name.split(".").pop() : "png";
+        const extensao = extensaoSegura(arquivo.name);
         const caminho = `${conteudo.canalId}/${id}/${crypto.randomUUID()}.${extensao}`;
 
         try {
@@ -226,7 +240,16 @@ export function QuadroCanal({
             .upload(caminho, arquivo, { contentType: arquivo.type });
           if (erroUpload) throw erroUpload;
 
-          await criarAnexoImagem(supabase, { contentId: id, caminho, nome: arquivo.name });
+          try {
+            await criarAnexoImagem(supabase, { contentId: id, caminho, nome: arquivo.name });
+          } catch (erroInsercao) {
+            await supabase.storage
+              .from("anexos")
+              .remove([caminho])
+              .catch(() => {});
+            throw erroInsercao;
+          }
+
           await recarregarAnexos(id);
         } catch {
           mostrar("Não foi possível enviar a imagem. Tente novamente.");
@@ -244,11 +267,25 @@ export function QuadroCanal({
 
       removerAnexo: async (id, anexoId) => {
         const anteriores = anexosPorId[id] ?? [];
+        const anexo = anteriores.find((a) => a.id === anexoId);
         setAnexosPorId((atual) => ({ ...atual, [id]: anteriores.filter((a) => a.id !== anexoId) }));
+        setConteudos((atual) =>
+          atual.map((c) => (c.id === id ? { ...c, totalAnexos: Math.max(0, c.totalAnexos - 1) } : c)),
+        );
+
         try {
           await excluirAnexo(supabase, anexoId);
+          if (anexo?.tipo === "imagem") {
+            // Best-effort: a falha aqui deixa um arquivo órfão no Storage,
+            // não uma referência quebrada no banco — pior cenário aceitável,
+            // não desfazemos a exclusão do registro por causa disso.
+            await supabase.storage.from("anexos").remove([anexo.url]);
+          }
         } catch {
           setAnexosPorId((atual) => ({ ...atual, [id]: anteriores }));
+          setConteudos((atual) =>
+            atual.map((c) => (c.id === id ? { ...c, totalAnexos: anteriores.length } : c)),
+          );
           mostrar("Não foi possível remover o anexo. Tente novamente.");
         }
       },

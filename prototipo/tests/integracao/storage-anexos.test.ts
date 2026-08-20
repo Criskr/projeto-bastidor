@@ -60,4 +60,19 @@ describe("Storage: bucket anexos e RLS por caminho", () => {
     const { error } = await membro.cliente.storage.from("anexos").remove([caminho]);
     expect(error).toBeNull();
   });
+
+  it("membro de outro canal não consegue enviar nem ler no caminho deste canal", async () => {
+    const outroCanalId = await criarCanal(estranho.cliente, { nome: "Canal do estranho", plataforma: "Outro" });
+    const caminhoAlheio = `${canalId}/${contentId}/invasao.png`;
+
+    const { error: erroUpload } = await estranho.cliente.storage
+      .from("anexos")
+      .upload(caminhoAlheio, conteudoPng, { contentType: "image/png" });
+    expect(erroUpload).not.toBeNull();
+
+    const { data } = await estranho.cliente.storage.from("anexos").createSignedUrl(caminhoAlheio, 60);
+    expect(data).toBeNull();
+
+    await admin.from("channels").delete().eq("id", outroCanalId);
+  });
 });
