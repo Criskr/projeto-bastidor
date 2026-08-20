@@ -315,11 +315,27 @@ export function QuadroCanal({
       },
 
       comentar: async (id, texto) => {
+        const idTemporario = `pendente-${Date.now()}`;
+        const otimista: Comentario = {
+          id: idTemporario,
+          contentId: id,
+          autorId: usuarioId ?? "",
+          autorNome: "Você",
+          texto,
+          criadoEm: new Date().toISOString(),
+        };
+        setComentariosPorId((atual) => ({ ...atual, [id]: [...(atual[id] ?? []), otimista] }));
+
         try {
           await criarComentario(supabase, { contentId: id, texto });
           await recarregarComentarios(id);
         } catch {
+          setComentariosPorId((atual) => ({
+            ...atual,
+            [id]: (atual[id] ?? []).filter((c) => c.id !== idTemporario),
+          }));
           mostrar("Não foi possível publicar o comentário. Tente novamente.");
+          throw new Error("falha ao comentar");
         }
       },
     }),

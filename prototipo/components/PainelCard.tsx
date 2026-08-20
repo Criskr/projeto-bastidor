@@ -378,8 +378,13 @@ export default function PainelCard({ canal }: { canal: Canal }) {
                   e.preventDefault();
                   if (!novoComentario.trim() || !conteudo) return;
                   const texto = novoComentario.trim();
-                  setNovoComentario("");
-                  await comentar(conteudo.id, texto);
+                  try {
+                    await comentar(conteudo.id, texto);
+                    setNovoComentario("");
+                  } catch {
+                    // Mantém o texto no campo para o usuário tentar de novo — o
+                    // toast de erro já foi mostrado pelo contexto (lib/quadro.tsx).
+                  }
                 }}
                 className="flex gap-2"
               >
