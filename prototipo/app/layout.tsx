@@ -6,6 +6,7 @@ import Estrutura from "@/components/Estrutura";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { listarCanais } from "@/lib/canais/consultas";
 import type { Canal } from "@/lib/canais/tipos";
+import { Toasts } from "@/lib/toasts";
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--fonte-display" });
 const corpo = Instrument_Sans({ subsets: ["latin"], variable: "--fonte-corpo" });
@@ -41,9 +42,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body>
-        <Loja canais={canais} usuarioId={user?.id ?? null}>
-          <Estrutura emailUsuario={user?.email ?? null}>{children}</Estrutura>
-        </Loja>
+        <Toasts>
+          <Loja canais={canais} usuarioId={user?.id ?? null}>
+            <Estrutura emailUsuario={user?.email ?? null}>{children}</Estrutura>
+          </Loja>
+        </Toasts>
       </body>
     </html>
   );
