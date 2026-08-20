@@ -19,7 +19,16 @@ import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import { COLUNAS, diasAte } from "@/lib/loja";
 import { useQuadro } from "@/lib/quadro";
+import { useToasts } from "@/lib/toasts";
 import type { Canal } from "@/lib/canais/tipos";
+
+function hostnameSeguro(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
 
 export default function PainelCard({ canal }: { canal: Canal }) {
   const {
@@ -36,6 +45,7 @@ export default function PainelCard({ canal }: { canal: Canal }) {
     adicionarLink,
     removerAnexo,
   } = useQuadro();
+  const { mostrar } = useToasts();
   const conteudo = conteudos.find((c) => c.id === aberto) ?? null;
   const [salvo, setSalvo] = useState(false);
   const [novoComentario, setNovoComentario] = useState("");
@@ -100,7 +110,20 @@ export default function PainelCard({ canal }: { canal: Canal }) {
   async function aoAdicionarLink(evento: React.FormEvent) {
     evento.preventDefault();
     if (!linkUrl.trim() || !conteudo) return;
-    await adicionarLink(conteudo.id, { url: linkUrl.trim(), nome: linkNome.trim() || linkUrl.trim() });
+
+    let urlValida: URL;
+    try {
+      urlValida = new URL(linkUrl.trim());
+    } catch {
+      mostrar("Digite uma URL válida (começando com http:// ou https://).");
+      return;
+    }
+    if (urlValida.protocol !== "http:" && urlValida.protocol !== "https:") {
+      mostrar("Só são aceitos links http:// ou https://.");
+      return;
+    }
+
+    await adicionarLink(conteudo.id, { url: urlValida.toString(), nome: linkNome.trim() || urlValida.toString() });
     setLinkUrl("");
     setLinkNome("");
   }
@@ -260,13 +283,13 @@ export default function PainelCard({ canal }: { canal: Canal }) {
                   className="flex items-center gap-2.5 rounded-lg border border-linha px-3 py-2 text-sm"
                 >
                   {a.tipo === "imagem" ? (
-                    <a href={a.url} target="_blank" rel="noreferrer" className="shrink-0">
-                      <img src={a.url} alt={a.nome ?? ""} className="h-8 w-8 rounded object-cover" />
+                    <a href={a.urlExibicao} target="_blank" rel="noreferrer" className="shrink-0">
+                      <img src={a.urlExibicao} alt={a.nome ?? ""} className="h-8 w-8 rounded object-cover" />
                     </a>
                   ) : (
                     <a href={a.url} target="_blank" rel="noreferrer" className="shrink-0">
                       <img
-                        src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(a.url)}&sz=32`}
+                        src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostnameSeguro(a.url))}&sz=32`}
                         alt=""
                         className="h-4 w-4"
                       />
