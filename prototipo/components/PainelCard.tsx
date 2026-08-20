@@ -30,6 +30,16 @@ function hostnameSeguro(url: string): string {
   }
 }
 
+function formatarQuando(iso: string): string {
+  const minutos = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (minutos < 1) return "agora";
+  if (minutos < 60) return `há ${minutos} min`;
+  const horas = Math.round(minutos / 60);
+  if (horas < 24) return `há ${horas} h`;
+  const dias = Math.round(horas / 24);
+  return `há ${dias} d`;
+}
+
 export default function PainelCard({ canal }: { canal: Canal }) {
   const {
     conteudos,
@@ -41,6 +51,7 @@ export default function PainelCard({ canal }: { canal: Canal }) {
     comentar,
     anexosPorConteudo,
     carregarAnexos,
+    carregarComentarios,
     enviarImagem,
     adicionarLink,
     removerAnexo,
@@ -91,6 +102,10 @@ export default function PainelCard({ canal }: { canal: Canal }) {
   useEffect(() => {
     if (aberto) carregarAnexos(aberto);
   }, [aberto, carregarAnexos]);
+
+  useEffect(() => {
+    if (aberto) carregarComentarios(aberto);
+  }, [aberto, carregarComentarios]);
 
   if (!conteudo) return null;
 
@@ -347,23 +362,24 @@ export default function PainelCard({ canal }: { canal: Canal }) {
               {comentarios.map((k) => (
                 <div key={k.id} className="flex gap-2.5">
                   <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-papel font-mono text-[9px] font-bold text-tinta-2">
-                    {k.inicial}
+                    {k.autorNome.slice(0, 2).toUpperCase()}
                   </span>
                   <div className="min-w-0">
                     <p className="text-[13px]">
-                      <span className="font-semibold">{k.autor}</span>{" "}
-                      <span className="font-mono text-[11px] text-tinta-3">{k.quando}</span>
+                      <span className="font-semibold">{k.autorNome}</span>{" "}
+                      <span className="font-mono text-[11px] text-tinta-3">{formatarQuando(k.criadoEm)}</span>
                     </p>
                     <p className="text-sm text-tinta-2">{k.texto}</p>
                   </div>
                 </div>
               ))}
               <form
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
-                  if (!novoComentario.trim()) return;
-                  comentar(conteudo.id, novoComentario.trim());
+                  if (!novoComentario.trim() || !conteudo) return;
+                  const texto = novoComentario.trim();
                   setNovoComentario("");
+                  await comentar(conteudo.id, texto);
                 }}
                 className="flex gap-2"
               >

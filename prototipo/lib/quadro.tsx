@@ -12,9 +12,12 @@ import { criarAnexoImagem, criarAnexoLink, excluirAnexo } from "@/lib/anexos/ope
 import { validarImagem } from "@/lib/anexos/validacao";
 import { gerarUrlAssinadaAction } from "@/lib/anexos/acoes";
 import type { Anexo } from "@/lib/anexos/tipos";
+import { listarComentarios } from "@/lib/comentarios/consultas";
+import { criarComentario } from "@/lib/comentarios/operacoes";
+import type { Comentario } from "@/lib/comentarios/tipos";
 
 export type { Anexo } from "@/lib/anexos/tipos";
-export type Comentario = { id: string; autor: string; inicial: string; texto: string; quando: string };
+export type { Comentario } from "@/lib/comentarios/tipos";
 
 /** Anexo em cache no quadro: `url` continua sendo o caminho bruto no Storage
  * (imagem) ou a URL externa (link) — o valor que finding 4 precisa para
@@ -56,7 +59,8 @@ type Ctx = {
   adicionarLink: (id: string, dados: { url: string; nome: string }) => Promise<void>;
   removerAnexo: (id: string, anexoId: string) => Promise<void>;
   comentariosPorConteudo: (id: string) => Comentario[];
-  comentar: (id: string, texto: string) => void;
+  carregarComentarios: (id: string) => Promise<void>;
+  comentar: (id: string, texto: string) => Promise<void>;
 };
 
 const Contexto = createContext<Ctx | null>(null);
@@ -74,7 +78,8 @@ export function QuadroCanal({
 }) {
   const [conteudos, setConteudos] = useState<Conteudo[]>(conteudosIniciais);
   const [aberto, abrir] = useState<string | null>(null);
-  const [comentariosEfemeros, setComentariosEfemeros] = useState<Record<string, Comentario[]>>({});
+  const [comentariosPorId, setComentariosPorId] = useState<Record<string, Comentario[]>>({});
+  const [carregandoComentarios, setCarregandoComentarios] = useState<Record<string, boolean>>({});
   const [anexosPorId, setAnexosPorId] = useState<Record<string, AnexoExibicao[]>>({});
   const [carregandoAnexos, setCarregandoAnexos] = useState<Record<string, boolean>>({});
   const { mostrar } = useToasts();
@@ -116,6 +121,18 @@ export function QuadroCanal({
       mostrar("Não foi possível carregar os anexos.");
     } finally {
       setCarregandoAnexos((atual) => ({ ...atual, [id]: false }));
+    }
+  }
+
+  async function recarregarComentarios(id: string) {
+    setCarregandoComentarios((atual) => ({ ...atual, [id]: true }));
+    try {
+      const comentarios = await listarComentarios(supabase, id);
+      setComentariosPorId((atual) => ({ ...atual, [id]: comentarios }));
+    } catch {
+      mostrar("Não foi possível carregar os comentários.");
+    } finally {
+      setCarregandoComentarios((atual) => ({ ...atual, [id]: false }));
     }
   }
 
@@ -290,18 +307,34 @@ export function QuadroCanal({
         }
       },
 
-      comentariosPorConteudo: (id) => comentariosEfemeros[id] ?? [],
+      comentariosPorConteudo: (id) => comentariosPorId[id] ?? [],
 
-      comentar: (id, texto) =>
-        setComentariosEfemeros((atual) => ({
-          ...atual,
-          [id]: [
-            ...(atual[id] ?? []),
-            { id: `k${Date.now()}`, autor: "Você", inicial: "VC", texto, quando: "agora" },
-          ],
-        })),
+      carregarComentarios: async (id) => {
+        if (comentariosPorId[id] || carregandoComentarios[id]) return;
+        await recarregarComentarios(id);
+      },
+
+      comentar: async (id, texto) => {
+        try {
+          await criarComentario(supabase, { contentId: id, texto });
+          await recarregarComentarios(id);
+        } catch {
+          mostrar("Não foi possível publicar o comentário. Tente novamente.");
+        }
+      },
     }),
-    [conteudos, aberto, comentariosEfemeros, anexosPorId, carregandoAnexos, canalId, supabase, mostrar, usuarioId],
+    [
+      conteudos,
+      aberto,
+      comentariosPorId,
+      carregandoComentarios,
+      anexosPorId,
+      carregandoAnexos,
+      canalId,
+      supabase,
+      mostrar,
+      usuarioId,
+    ],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
