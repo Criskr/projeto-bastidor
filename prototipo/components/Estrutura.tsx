@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import { useEffect } from "react";
 import { Bell, CalendarRange, LayoutGrid, LogOut, Plus } from "lucide-react";
 import { diasAte, useLoja } from "@/lib/loja";
+import { useConteudosComPrazo } from "@/lib/conteudos/hooks";
 import { sair } from "@/lib/supabase/acoes";
 import DialogoNovoCanal from "@/components/DialogoNovoCanal";
 import SeletorTema from "@/components/SeletorTema";
@@ -17,11 +19,18 @@ export default function Estrutura({
   emailUsuario: string | null;
 }) {
   const caminho = usePathname();
+  const router = useRouter();
   const { canais, canalPorId } = useLoja();
-  const conteudos: { id: string; canalId: string; titulo: string; status: string; publicarEm: string | null }[] = [];
-  const abrir = (_id: string) => {};
+  const { conteudos, recarregar } = useConteudosComPrazo();
   const [sino, setSino] = useState(false);
   const [dialogoAberto, setDialogoAberto] = useState(false);
+
+  // Estrutura persiste entre navegações (é o layout, não a página) — sem
+  // isto, o sino ficaria com os prazos da primeira carga da sessão inteira,
+  // mesmo depois de o usuário editar prazos no kanban de outro canal.
+  useEffect(() => {
+    recarregar();
+  }, [caminho, recarregar]);
 
   const avisos = conteudos
     .filter((c) => c.status !== "publicado" && c.publicarEm)
@@ -143,7 +152,7 @@ export default function Estrutura({
                               key={c.id}
                               onClick={() => {
                                 setSino(false);
-                                abrir(c.id);
+                                router.push(`/canal/${canal.id}`);
                               }}
                               className="flex w-full items-start gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-papel"
                             >
