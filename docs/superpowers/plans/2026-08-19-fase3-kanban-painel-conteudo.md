@@ -472,7 +472,7 @@ Crie `prototipo/lib/quadro.tsx`:
 ```tsx
 "use client";
 
-import { createContext, useContext, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { criarClienteNavegador } from "@/lib/supabase/client";
 import { criarConteudo, atualizarConteudo, excluirConteudo } from "@/lib/conteudos/operacoes";
 import { calcularPosicao } from "@/lib/conteudos/posicao";
@@ -515,7 +515,7 @@ export function QuadroCanal({
   const [aberto, abrir] = useState<string | null>(null);
   const [comentariosEfemeros, setComentariosEfemeros] = useState<Record<string, Comentario[]>>({});
   const { mostrar } = useToasts();
-  const supabase = useRef(criarClienteNavegador()).current;
+  const [supabase] = useState(() => criarClienteNavegador());
 
   const valor = useMemo<Ctx>(
     () => ({
