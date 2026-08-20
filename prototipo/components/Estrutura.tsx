@@ -17,7 +17,9 @@ export default function Estrutura({
   emailUsuario: string | null;
 }) {
   const caminho = usePathname();
-  const { canais, canalPorId, conteudos, abrir } = useLoja();
+  const { canais, canalPorId } = useLoja();
+  const conteudos: { id: string; canalId: string; titulo: string; status: string; publicarEm: string | null }[] = [];
+  const abrir = (_id: string) => {};
   const [sino, setSino] = useState(false);
   const [dialogoAberto, setDialogoAberto] = useState(false);
 

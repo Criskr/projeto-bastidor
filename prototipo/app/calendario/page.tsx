@@ -7,7 +7,9 @@ import { useLoja } from "@/lib/loja";
 const SEMANA = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
 
 export default function Calendario() {
-  const { canais, canalPorId, conteudos, abrir } = useLoja();
+  const { canais, canalPorId } = useLoja();
+  const conteudos: { id: string; canalId: string; titulo: string; status: string; publicarEm: string | null }[] = [];
+  const abrir = (_id: string) => {};
   const [mes, setMes] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);

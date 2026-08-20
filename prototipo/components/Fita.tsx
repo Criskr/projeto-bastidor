@@ -7,7 +7,9 @@ const OPCOES_PERIODO = [14, 30] as const;
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
 export default function Fita() {
-  const { conteudos, abrir, canalPorId } = useLoja();
+  const { canalPorId } = useLoja();
+  const conteudos: { id: string; canalId: string; titulo: string; status: string; publicarEm: string | null }[] = [];
+  const abrir = (_id: string) => {};
   const [periodo, setPeriodo] = useState<(typeof OPCOES_PERIODO)[number]>(14);
 
   const dias = Array.from({ length: periodo }, (_, i) => {

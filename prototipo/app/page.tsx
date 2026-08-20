@@ -8,7 +8,9 @@ import DialogoNovoCanal from "@/components/DialogoNovoCanal";
 import { COLUNAS, diasAte, useLoja } from "@/lib/loja";
 
 export default function Painel() {
-  const { canais, canalPorId, conteudos, abrir } = useLoja();
+  const { canais, canalPorId } = useLoja();
+  const conteudos: { id: string; canalId: string; titulo: string; status: string; publicarEm: string | null }[] = [];
+  const abrir = (_id: string) => {};
   const [dialogoAberto, setDialogoAberto] = useState(false);
 
   const proximos = conteudos
