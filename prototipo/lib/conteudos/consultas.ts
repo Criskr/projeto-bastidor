@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Conteudo } from "./tipos";
+import type { Conteudo, ConteudoComPrazo } from "./tipos";
 
 export async function listarConteudos(supabase: SupabaseClient, canalId: string): Promise<Conteudo[]> {
   const { data, error } = await supabase
@@ -37,5 +37,22 @@ export async function listarConteudos(supabase: SupabaseClient, canalId: string)
     posicao: Number(c.posicao),
     criadoPor: c.criado_por,
     totalAnexos: contagemPorConteudo.get(c.id) ?? 0,
+  }));
+}
+
+export async function listarConteudosComPrazo(supabase: SupabaseClient): Promise<ConteudoComPrazo[]> {
+  const { data, error } = await supabase
+    .from("contents")
+    .select("id, channel_id, titulo, status, publicar_em")
+    .not("publicar_em", "is", null)
+    .order("publicar_em", { ascending: true });
+  if (error) throw error;
+
+  return (data ?? []).map((c) => ({
+    id: c.id,
+    canalId: c.channel_id,
+    titulo: c.titulo,
+    status: c.status,
+    publicarEm: c.publicar_em as string,
   }));
 }

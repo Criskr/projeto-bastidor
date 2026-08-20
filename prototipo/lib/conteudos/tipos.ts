@@ -13,3 +13,11 @@ export type Conteudo = {
   criadoPor: string;
   totalAnexos: number;
 };
+
+export type ConteudoComPrazo = {
+  id: string;
+  canalId: string;
+  titulo: string;
+  status: Status;
+  publicarEm: string;
+};
