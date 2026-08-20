@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Bell, CalendarRange, LayoutGrid, LogOut, Plus } from "lucide-react";
-import { diasAte, useLoja } from "@/lib/loja";
+import { useLoja } from "@/lib/loja";
 import { useConteudosComPrazo } from "@/lib/conteudos/hooks";
+import { agruparAvisos } from "@/lib/conteudos/sino";
 import { sair } from "@/lib/supabase/acoes";
 import DialogoNovoCanal from "@/components/DialogoNovoCanal";
 import SeletorTema from "@/components/SeletorTema";
@@ -32,14 +32,8 @@ export default function Estrutura({
     recarregar();
   }, [caminho, recarregar]);
 
-  const avisos = conteudos
-    .filter((c) => c.status !== "publicado" && c.publicarEm)
-    .map((c) => ({ c, d: diasAte(c.publicarEm)! }))
-    .filter((a) => a.d <= 7)
-    .sort((a, b) => a.d - b.d);
-
-  const atrasados = avisos.filter((a) => a.d < 0);
-  const semana = avisos.filter((a) => a.d >= 0);
+  const { atrasados, semana } = agruparAvisos(conteudos);
+  const totalAvisos = atrasados.length + semana.length;
 
   const linkClasse = (ativo: boolean) =>
     `flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors ${
@@ -119,12 +113,12 @@ export default function Estrutura({
               className="relative grid h-9 w-9 place-items-center rounded-lg text-tinta-2 transition-colors hover:bg-papel hover:text-tinta"
             >
               <Bell size={17} />
-              {avisos.length > 0 && (
+              {totalAvisos > 0 && (
                 <span
                   className="absolute top-1 right-1 grid h-4 min-w-4 place-items-center rounded-full px-1 font-mono text-[9px] font-bold text-white"
                   style={{ background: atrasados.length ? "var(--color-alerta)" : "var(--color-ambar)" }}
                 >
-                  {avisos.length}
+                  {totalAvisos}
                 </span>
               )}
             </button>
@@ -133,7 +127,7 @@ export default function Estrutura({
               <>
                 <div className="fixed inset-0 z-30" onClick={() => setSino(false)} />
                 <div className="absolute right-0 z-40 mt-2 w-80 overflow-hidden rounded-xl border border-linha bg-superficie shadow-[0_12px_40px_-12px_rgba(20,22,26,0.28)]">
-                  {avisos.length === 0 && (
+                  {totalAvisos === 0 && (
                     <p className="px-4 py-6 text-sm text-tinta-2">Nenhum prazo nos próximos sete dias.</p>
                   )}
                   {[
@@ -144,12 +138,12 @@ export default function Estrutura({
                     .map((grupo) => (
                       <div key={grupo.titulo} className="border-b border-linha last:border-0">
                         <p className="mono-etiqueta bg-papel px-4 py-2">{grupo.titulo}</p>
-                        {grupo.itens.map(({ c, d }) => {
-                          const canal = canalPorId(c.canalId);
+                        {grupo.itens.map(({ conteudo, dias }) => {
+                          const canal = canalPorId(conteudo.canalId);
                           if (!canal) return null;
                           return (
                             <button
-                              key={c.id}
+                              key={conteudo.id}
                               onClick={() => {
                                 setSino(false);
                                 router.push(`/canal/${canal.id}`);
@@ -161,9 +155,10 @@ export default function Estrutura({
                                 style={{ background: canal.cor }}
                               />
                               <span className="min-w-0">
-                                <span className="block truncate text-sm">{c.titulo || "Sem título"}</span>
+                                <span className="block truncate text-sm">{conteudo.titulo || "Sem título"}</span>
                                 <span className="font-mono text-[11px] text-tinta-3">
-                                  {d < 0 ? `${-d} d de atraso` : d === 0 ? "hoje" : `em ${d} d`} · {canal.nome}
+                                  {dias < 0 ? `${-dias} d de atraso` : dias === 0 ? "hoje" : `em ${dias} d`} ·{" "}
+                                  {canal.nome}
                                 </span>
                               </span>
                             </button>

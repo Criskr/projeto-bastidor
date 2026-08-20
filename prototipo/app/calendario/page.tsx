@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
@@ -18,87 +18,111 @@ import { useConteudosComPrazo } from "@/lib/conteudos/hooks";
 import { atualizarConteudo } from "@/lib/conteudos/operacoes";
 import { criarClienteNavegador } from "@/lib/supabase/client";
 import { useToasts } from "@/lib/toasts";
+import { celulasDaSemana, celulasDoMes } from "@/lib/calendario/celulas";
 import type { ConteudoComPrazo } from "@/lib/conteudos/tipos";
 
 const SEMANA = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
+
+type Visao = "mes" | "semana";
 
 export default function Calendario() {
   const { canais, canalPorId } = useLoja();
   const { conteudos, recarregar } = useConteudosComPrazo();
   const { mostrar } = useToasts();
-  const [mes, setMes] = useState(() => {
-    const d = new Date();
-    return new Date(d.getFullYear(), d.getMonth(), 1);
-  });
-  const [filtro, setFiltro] = useState<string[]>(canais.map((c) => c.id));
+  const [visao, setVisao] = useState<Visao>("mes");
+  const [referencia, setReferencia] = useState(() => new Date());
+  const [ocultos, setOcultos] = useState<string[]>([]);
   const sensores = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const remarcando = useRef(false);
 
-  const primeiro = new Date(mes.getFullYear(), mes.getMonth(), 1);
-  const deslocamento = (primeiro.getDay() + 6) % 7; // semana começa na segunda
-  const inicio = new Date(primeiro);
-  inicio.setDate(inicio.getDate() - deslocamento);
-
-  const celulas = Array.from({ length: 42 }, (_, i) => {
-    const d = new Date(inicio);
-    d.setDate(d.getDate() + i);
-    return d;
-  });
+  const celulas = visao === "mes" ? celulasDoMes(referencia) : celulasDaSemana(referencia);
+  const mesAncora = new Date(referencia.getFullYear(), referencia.getMonth(), 1);
 
   const hojeIso = new Date().toISOString().slice(0, 10);
-  const visiveis = conteudos.filter((c) => filtro.includes(c.canalId));
+  const visiveis = conteudos.filter((c) => !ocultos.includes(c.canalId));
 
   const alternar = (id: string) =>
-    setFiltro((atual) => (atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id]));
+    setOcultos((atual) => (atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id]));
+
+  const navegar = (direcao: 1 | -1) =>
+    setReferencia((atual) => {
+      const d = new Date(atual);
+      if (visao === "mes") d.setMonth(d.getMonth() + direcao);
+      else d.setDate(d.getDate() + direcao * 7);
+      return d;
+    });
 
   async function aoSoltar({ active, over }: DragEndEvent) {
-    if (!over) return;
+    if (!over || remarcando.current) return;
     const conteudoId = String(active.id);
     const novaData = String(over.id);
     const conteudo = conteudos.find((c) => c.id === conteudoId);
-    if (!conteudo || conteudo.publicarEm.slice(0, 10) === novaData) return;
+    if (!conteudo || conteudo.publicarEm === novaData) return;
 
+    remarcando.current = true;
     const supabase = criarClienteNavegador();
     try {
       await atualizarConteudo(supabase, conteudoId, { publicarEm: novaData });
       await recarregar();
     } catch {
       mostrar("Não foi possível remarcar. Tente novamente.");
+    } finally {
+      remarcando.current = false;
     }
   }
+
+  const rotuloPeriodo =
+    visao === "mes"
+      ? mesAncora.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })
+      : `${celulas[0].toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })} – ${celulas[6].toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}`;
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 md:px-8">
       <header className="mb-5 flex flex-wrap items-center gap-4">
         <h1 className="font-display text-[28px] leading-none font-extrabold tracking-tight capitalize">
-          {mes.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
+          {rotuloPeriodo}
         </h1>
 
         <div className="flex items-center gap-1">
           <button
-            onClick={() => setMes(new Date(mes.getFullYear(), mes.getMonth() - 1, 1))}
-            aria-label="Mês anterior"
+            onClick={() => navegar(-1)}
+            aria-label={visao === "mes" ? "Mês anterior" : "Semana anterior"}
             className="grid h-8 w-8 place-items-center rounded-lg border border-linha bg-superficie text-tinta-2 transition-colors hover:text-tinta"
           >
             <ChevronLeft size={16} />
           </button>
           <button
-            onClick={() => setMes(new Date(mes.getFullYear(), mes.getMonth() + 1, 1))}
-            aria-label="Próximo mês"
+            onClick={() => navegar(1)}
+            aria-label={visao === "mes" ? "Próximo mês" : "Próxima semana"}
             className="grid h-8 w-8 place-items-center rounded-lg border border-linha bg-superficie text-tinta-2 transition-colors hover:text-tinta"
           >
             <ChevronRight size={16} />
           </button>
           <button
-            onClick={() => setMes(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}
+            onClick={() => setReferencia(new Date())}
             className="ml-1 rounded-lg border border-linha bg-superficie px-2.5 py-1.5 text-sm text-tinta-2 transition-colors hover:text-tinta"
           >
             Hoje
           </button>
         </div>
 
+        <div className="flex items-center gap-0.5 rounded-lg border border-linha bg-superficie p-0.5">
+          {(["mes", "semana"] as const).map((v) => (
+            <button
+              key={v}
+              onClick={() => setVisao(v)}
+              className={`rounded-md px-2.5 py-1 text-sm transition-colors ${
+                visao === v ? "bg-acao-fraca text-acao font-medium" : "text-tinta-2 hover:text-tinta"
+              }`}
+            >
+              {v === "mes" ? "Mês" : "Semana"}
+            </button>
+          ))}
+        </div>
+
         <div className="ml-auto flex flex-wrap gap-1.5">
           {canais.map((canal) => {
-            const ativo = filtro.includes(canal.id);
+            const ativo = !ocultos.includes(canal.id);
             return (
               <button
                 key={canal.id}
@@ -131,8 +155,8 @@ export default function Calendario() {
           <div className="grid grid-cols-7">
             {celulas.map((d) => {
               const iso = d.toISOString().slice(0, 10);
-              const doDia = visiveis.filter((c) => c.publicarEm.slice(0, 10) === iso);
-              const foraDoMes = d.getMonth() !== mes.getMonth();
+              const doDia = visiveis.filter((c) => c.publicarEm === iso);
+              const foraDoMes = visao === "mes" && d.getMonth() !== mesAncora.getMonth();
               const hoje = iso === hojeIso;
 
               return (

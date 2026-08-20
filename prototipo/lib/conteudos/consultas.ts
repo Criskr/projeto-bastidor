@@ -53,6 +53,6 @@ export async function listarConteudosComPrazo(supabase: SupabaseClient): Promise
     canalId: c.channel_id,
     titulo: c.titulo,
     status: c.status,
-    publicarEm: c.publicar_em as string,
+    publicarEm: String(c.publicar_em).slice(0, 10),
   }));
 }
