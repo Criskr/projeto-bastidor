@@ -2,12 +2,19 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2, UserMinus, Link as LinkIcon, Copy } from "lucide-react";
 import { useLoja } from "@/lib/loja";
 import { atualizarCanalAction, excluirCanalAction } from "@/lib/canais/acoes";
 import { atualizarTipoAction, criarTipoAction, excluirTipoAction } from "@/lib/tipos-conteudo/acoes";
 import { PLATAFORMAS } from "@/lib/canais/presets";
+import { criarClienteNavegador } from "@/lib/supabase/client";
+import { listarMembros } from "@/lib/membros/consultas";
+import { removerMembroAction } from "@/lib/membros/acoes";
+import { buscarConviteAtivo } from "@/lib/convites/consultas";
+import { gerarConviteAction, revogarConviteAction } from "@/lib/convites/acoes";
+import type { Membro } from "@/lib/membros/tipos";
+import type { Convite } from "@/lib/convites/tipos";
 
 export default function ConfiguracoesCanal() {
   const { id } = useParams<{ id: string }>();
@@ -21,6 +28,17 @@ export default function ConfiguracoesCanal() {
   const [confirmacaoExclusao, setConfirmacaoExclusao] = useState("");
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [membros, setMembros] = useState<Membro[]>([]);
+  const [convite, setConvite] = useState<Convite | null>(null);
+  const [carregandoConvite, setCarregandoConvite] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+
+  useEffect(() => {
+    if (!canal) return;
+    const supabase = criarClienteNavegador();
+    listarMembros(supabase, canal.id).then(setMembros).catch(() => {});
+    buscarConviteAtivo(supabase, canal.id).then(setConvite).catch(() => {});
+  }, [canal?.id]);
 
   if (!canal) {
     return (
@@ -88,6 +106,51 @@ export default function ConfiguracoesCanal() {
     } else {
       setErro(resultado.erro);
     }
+  }
+
+  async function aoGerarConvite() {
+    if (!canal) return;
+    setCarregandoConvite(true);
+    const resultado = await gerarConviteAction(canal.id);
+    if (resultado.ok) {
+      const supabase = criarClienteNavegador();
+      const novo = await buscarConviteAtivo(supabase, canal.id);
+      setConvite(novo);
+    } else {
+      setErro(resultado.erro);
+    }
+    setCarregandoConvite(false);
+  }
+
+  async function aoRevogarConvite() {
+    if (!canal || !convite) return;
+    const resultado = await revogarConviteAction(canal.id, convite.id);
+    if (resultado.ok) {
+      setConvite(null);
+    } else {
+      setErro(resultado.erro);
+    }
+  }
+
+  async function aoRemoverMembro(userId: string) {
+    if (!canal) return;
+    const resultado = await removerMembroAction(canal.id, userId);
+    if (resultado.ok) {
+      setMembros((atual) => atual.filter((m) => m.userId !== userId));
+    } else {
+      setErro(resultado.erro);
+    }
+  }
+
+  function linkDoConvite(token: string) {
+    return `${window.location.origin}/convite/${token}`;
+  }
+
+  async function aoCopiarLink() {
+    if (!convite) return;
+    await navigator.clipboard.writeText(linkDoConvite(convite.token));
+    setCopiado(true);
+    setTimeout(() => setCopiado(false), 2000);
   }
 
   const tiposOrdenados = [...canal.tipos].sort((a, b) => a.ordem - b.ordem);
@@ -182,6 +245,68 @@ export default function ConfiguracoesCanal() {
             <Plus size={15} /> Adicionar
           </button>
         </form>
+      </section>
+
+      <section className="mt-5 rounded-xl border border-linha bg-superficie p-5">
+        <h2 className="mono-etiqueta mb-3">Membros</h2>
+        <div className="flex flex-col gap-1.5">
+          {membros.map((m) => (
+            <div key={m.userId} className="flex items-center gap-2.5 rounded-lg border border-linha px-3 py-2 text-sm">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-papel font-mono text-[9px] font-bold text-tinta-2">
+                {m.nome.slice(0, 2).toUpperCase()}
+              </span>
+              <span className="flex-1 truncate">{m.nome}</span>
+              <span className="mono-etiqueta">{m.papel === "owner" ? "dono" : "membro"}</span>
+              {m.papel !== "owner" && (
+                <button
+                  onClick={() => aoRemoverMembro(m.userId)}
+                  aria-label={`Remover ${m.nome}`}
+                  className="grid h-6 w-6 place-items-center rounded text-tinta-3 transition-colors hover:bg-papel hover:text-alerta"
+                >
+                  <UserMinus size={13} />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-5 rounded-xl border border-linha bg-superficie p-5">
+        <h2 className="mono-etiqueta mb-3">Convite</h2>
+        {convite ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <input
+                readOnly
+                value={linkDoConvite(convite.token)}
+                className="flex-1 rounded-lg border border-linha bg-papel px-3 py-2 font-mono text-[12px] outline-none"
+              />
+              <button
+                onClick={aoCopiarLink}
+                className="flex items-center gap-1.5 rounded-lg border border-linha px-3 py-2 text-sm text-tinta-2 transition-colors hover:text-tinta"
+              >
+                <Copy size={14} /> {copiado ? "Copiado" : "Copiar"}
+              </button>
+            </div>
+            <p className="text-sm text-tinta-2">
+              Válido por 7 dias a partir da criação. Qualquer pessoa com este link entra no canal como membro.
+            </p>
+            <button
+              onClick={aoRevogarConvite}
+              className="w-fit rounded-lg border border-linha px-3 py-2 text-sm text-alerta transition-colors hover:bg-papel"
+            >
+              Revogar link
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={aoGerarConvite}
+            disabled={carregandoConvite}
+            className="flex w-fit items-center gap-1.5 rounded-lg bg-acao px-3 py-2 text-sm font-medium text-sobre-acao transition-opacity hover:opacity-90 disabled:opacity-60"
+          >
+            <LinkIcon size={14} /> {carregandoConvite ? "Gerando..." : "Gerar link de convite"}
+          </button>
+        )}
       </section>
 
       <section className="mt-5 rounded-xl border border-linha bg-superficie p-5">

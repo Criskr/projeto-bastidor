@@ -80,9 +80,12 @@ export default function QuadroKanban({ canal }: { canal: Canal }) {
         </div>
 
         <div className="ml-auto flex items-center gap-3">
-          <button className="flex items-center gap-1.5 rounded-lg border border-linha bg-superficie px-2.5 py-1.5 text-sm text-tinta-2 transition-colors hover:text-tinta">
+          <Link
+            href={`/canal/${canal.id}/configuracoes`}
+            className="flex items-center gap-1.5 rounded-lg border border-linha bg-superficie px-2.5 py-1.5 text-sm text-tinta-2 transition-colors hover:text-tinta"
+          >
             <UserPlus size={15} /> Convidar
-          </button>
+          </Link>
           <Link
             href={`/canal/${canal.id}/configuracoes`}
             aria-label="Configurações do canal"
