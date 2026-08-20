@@ -11,4 +11,5 @@ export type Conteudo = {
   publicarEm: string | null;
   posicao: number;
   criadoPor: string;
+  totalAnexos: number;
 };

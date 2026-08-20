@@ -9,8 +9,23 @@ export async function listarConteudos(supabase: SupabaseClient, canalId: string)
     .order("status", { ascending: true })
     .order("posicao", { ascending: true });
   if (error) throw error;
+  if (!data || data.length === 0) return [];
 
-  return (data ?? []).map((c) => ({
+  const { data: anexos, error: erroAnexos } = await supabase
+    .from("attachments")
+    .select("content_id")
+    .in(
+      "content_id",
+      data.map((c) => c.id),
+    );
+  if (erroAnexos) throw erroAnexos;
+
+  const contagemPorConteudo = new Map<string, number>();
+  for (const a of anexos ?? []) {
+    contagemPorConteudo.set(a.content_id, (contagemPorConteudo.get(a.content_id) ?? 0) + 1);
+  }
+
+  return data.map((c) => ({
     id: c.id,
     canalId: c.channel_id,
     tipoId: c.content_type_id,
@@ -21,5 +36,6 @@ export async function listarConteudos(supabase: SupabaseClient, canalId: string)
     publicarEm: c.publicar_em ? String(c.publicar_em).slice(0, 10) : null,
     posicao: Number(c.posicao),
     criadoPor: c.criado_por,
+    totalAnexos: contagemPorConteudo.get(c.id) ?? 0,
   }));
 }

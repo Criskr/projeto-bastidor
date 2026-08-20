@@ -13,6 +13,7 @@ const CONTEUDO_BASE: Conteudo = {
   publicarEm: "2026-09-01",
   posicao: 0,
   criadoPor: "user1",
+  totalAnexos: 0,
 };
 
 describe("extrairCamposAnteriores", () => {

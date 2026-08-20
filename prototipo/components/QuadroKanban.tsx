@@ -191,11 +191,10 @@ function Cartao({
   canal: Canal;
   arrastavel: boolean;
 }) {
-  const { abrir, anexosPorConteudo, comentariosPorConteudo } = useQuadro();
+  const { abrir, comentariosPorConteudo } = useQuadro();
   const sortable = useSortable({ id: conteudo.id, disabled: !arrastavel });
   const dias = diasAte(conteudo.publicarEm);
   const nomeTipo = canal?.tipos.find((t) => t.id === conteudo.tipoId)?.nome ?? null;
-  const anexos = anexosPorConteudo(conteudo.id);
   const comentarios = comentariosPorConteudo(conteudo.id);
 
   const estilo = arrastavel
@@ -240,9 +239,9 @@ function Cartao({
         )}
 
         <span className="ml-auto flex items-center gap-2 text-tinta-3">
-          {anexos.length > 0 && (
+          {conteudo.totalAnexos > 0 && (
             <span className="flex items-center gap-0.5 font-mono text-[10px]">
-              <Paperclip size={11} /> {anexos.length}
+              <Paperclip size={11} /> {conteudo.totalAnexos}
             </span>
           )}
           {comentarios.length > 0 && (
