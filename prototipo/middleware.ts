@@ -27,10 +27,26 @@ export async function middleware(request: NextRequest) {
 
   const rotaPublica = ROTAS_PUBLICAS.some((rota) => request.nextUrl.pathname.startsWith(rota));
 
-  if (!user && !rotaPublica) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    return NextResponse.redirect(url);
+  if (!user) {
+    if (request.nextUrl.pathname.startsWith("/convite/")) {
+      const token = request.nextUrl.pathname.split("/convite/")[1];
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      const redirecionamento = NextResponse.redirect(url);
+      redirecionamento.cookies.set("bastidor:convite", token, {
+        httpOnly: true,
+        sameSite: "lax",
+        maxAge: 60 * 30,
+        path: "/",
+      });
+      return redirecionamento;
+    }
+
+    if (!rotaPublica) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      return NextResponse.redirect(url);
+    }
   }
 
   return response;
