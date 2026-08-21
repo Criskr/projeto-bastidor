@@ -202,11 +202,13 @@ export default function PainelCard({ canal }: { canal: Canal }) {
             <select
               value={conteudo.tipoId ?? ""}
               onChange={(e) => salvarComAtraso({ tipoId: e.target.value || null })}
-              className="w-fit rounded-md border border-linha px-2 py-1 text-sm outline-none focus:border-acao"
+              className="w-fit rounded-md border border-linha bg-papel px-2 py-1 text-sm text-tinta outline-none focus:border-acao"
             >
-              <option value="">Ainda não definido</option>
+              <option value="" className="bg-papel text-tinta">
+                Ainda não definido
+              </option>
               {canal.tipos.map((t) => (
-                <option key={t.id} value={t.id}>
+                <option key={t.id} value={t.id} className="bg-papel text-tinta">
                   {t.nome}
                 </option>
               ))}
